@@ -62,7 +62,7 @@
     <button class="text-btn" onclick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? 'Light' : 'Dark'} colours</button>
     <span class="local">{#if running.length}<span class="dot live"></span>{running.length} mock{running.length > 1 ? 's' : ''} running{:else}Nothing running{/if}</span>
   </header>
-  <aside class="pane side">
+  <aside class="pane rail">
     <div class="sides" role="tablist"><button role="tab" aria-selected={app.side === 'soap'} onclick={() => (app.side = 'soap')}><Icon name="api" />Services</button><button role="tab" aria-selected={app.side === 'db'} onclick={() => (app.side = 'db')}><Icon name="db" />Databases</button></div>
     <div class="row menu"><button class="find grow" onclick={() => (app.finding = true)}><Icon name="find" /><span class="cut">Find anything</span><kbd>Ctrl K</kbd></button>
       {#if app.side === 'db'}<button class="bare icon" title="New connection" aria-label="New connection" onclick={() => (app.dialog = { kind: 'conn' })}><Icon name="plus" /></button><Menu label="More" items={[{ name: 'Import from SQL Developer', go: () => (app.dialog = { kind: 'sqldev' }) }]} />

@@ -98,7 +98,7 @@ button:disabled { opacity: .38; }
 .sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; flex: none; }
 
 /* Top bar and the strip under it, sized like Flowline's. */
-.bar { display: flex; align-items: center; gap: 10px; padding: 0 25px; height: 66px; border-bottom: 1px solid var(--line); background: var(--surface); flex: none; }
+.bar { display: flex; align-items: center; gap: 10px; padding: 0 20px; min-height: 58px; border-bottom: 1px solid var(--line); background: var(--surface); flex: none; }
 .brand { gap: 10px; font-size: 21px; letter-spacing: -.055em; font-weight: 740; }
 .brand .product { color: var(--muted); border-left: 1px solid var(--line); padding-left: 18px; font-size: 14px; letter-spacing: -.015em; font-weight: 510; }
 .views { display: flex; gap: clamp(14px, 2vw, 34px); border-bottom: 1px solid var(--line); align-items: center; padding: 0 21px; min-height: 53px; background: var(--surface); }
@@ -138,12 +138,12 @@ dialog { background: var(--surface); border: 0; color: var(--ink); box-shadow: 0
 dialog::backdrop { background: #10183252; }
 
 /* The side rail */
-.side { width: var(--rail); flex: none; background: var(--surface); border-right: 1px solid var(--line); }
+.rail { width: var(--rail); flex: none; background: var(--surface); border-right: 1px solid var(--line); }
 .sides { display: flex; gap: 2px; padding: 18px 20px 0; }
 .sides button { border: 0; border-radius: 0; background: none; padding: 0 1px 12px; color: var(--muted); font-size: 13px; font-weight: 540; border-bottom: 2px solid transparent; flex: 1; }
 .sides button[aria-selected='true'] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 620; }
-.side h3 { font-size: 11.5px; font-weight: 640; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); margin: 14px 10px 4px 20px; display: flex; align-items: center; gap: 6px; min-height: 22px; }
-.side h3 button { margin-left: auto; padding: 2px 6px; color: var(--ink); }
+.rail h3, .side h3 { font-size: 11.5px; font-weight: 640; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); margin: 14px 10px 4px 20px; display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.rail h3 button, .side h3 button { margin-left: auto; padding: 2px 6px; color: var(--ink); }
 .it { position: relative; display: flex; align-items: center; margin: 0 10px; border-radius: 8px; min-height: 30px; }
 .it > .face { flex: 1; min-width: 0; justify-content: flex-start; gap: 9px; border: 0; background: none; padding: 4px 10px; text-align: left; border-radius: 8px; color: var(--secondary); }
 .it > .face > svg { color: var(--muted); }
