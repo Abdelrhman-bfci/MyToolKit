@@ -1,29 +1,34 @@
-/* Light or dark follows Windows, unless one was chosen in the app. */
+/* Light or dark follows Windows, unless one was chosen in the app.
+   The colours are Flowline's own, so a screen moved from the log explorer
+   reads the same here. */
 :root {
   color-scheme: light dark;
-  --paper: light-dark(#f7f9fa, #1b2830); --board: light-dark(#e4eaed, #14202a); --raise: light-dark(#ffffff, #22323c); --line: light-dark(#c5d0d6, #3a4d58); --ink: light-dark(#14242e, #e3ebef); --soft: light-dark(#52656f, #9db0ba);
-  --act: light-dark(#2a4bc4, #8ba6ff); --on-act: light-dark(#ffffff, #10204f); --run: light-dark(#14804f, #4fcf93); --bad: light-dark(#b0281e, #ff8f84); --pick: light-dark(#d3dcf7, #2d4070); --warn: light-dark(#fff3d1, #4a3d17); --amber: light-dark(#8f5a00, #f0c060);
-  --tag: light-dark(#1f4fa8, #8fb8ff); --attr: light-dark(#7a4a00, #e6bb75); --str: light-dark(#14724a, #83d6a9); --num: light-dark(#9a2c6d, #f09ccb); --word: light-dark(#5a35a8, #c2a8ff);
+  --paper: light-dark(#ffffff, #191e2b); --board: light-dark(#f6f7fb, #10131d); --raise: light-dark(#ffffff, #1e2433); --line: light-dark(#e2e6ef, #30374a); --ink: light-dark(#172038, #edf0fb); --soft: light-dark(#68758c, #a0acc4);
+  --act: light-dark(#644be6, #ab9aff); --on-act: light-dark(#ffffff, #1b1f2e); --run: light-dark(#07865e, #49d5a5); --bad: light-dark(#d83c50, #ff8997); --pick: light-dark(#f1efff, #292744); --warn: light-dark(#fff4d8, #493924); --amber: light-dark(#b67309, #f7ba55);
+  --tag: light-dark(#644be6, #c2b4ff); --attr: light-dark(#b67309, #f7ba55); --str: light-dark(#07865e, #6fd7ad); --num: light-dark(#d83c50, #ff9aa6); --word: light-dark(#367ae8, #87b3ff);
   --hover: color-mix(in srgb, var(--pick) 55%, transparent); --thin: color-mix(in srgb, var(--line) 55%, transparent);
-  --ui: 'Segoe UI Variable Text', 'Segoe UI', sans-serif; --code: 'Cascadia Mono', Consolas, monospace; --sign: Bahnschrift, 'Segoe UI', sans-serif;
+  --divider: light-dark(#eaeef4, #293044); --subtle: light-dark(#f8f9fc, #1e2433); --faint: light-dark(#939db1, #8290ac);
+  --shadow: light-dark(0 1px 3px #1b275308, 0 2px 4px #0306162b);
+  --ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; --code: 'Cascadia Mono', Consolas, monospace; --sign: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
 }
 :root[data-theme='light'] { color-scheme: light; } :root[data-theme='dark'] { color-scheme: dark; }
 * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 html, body, #app { height: 100%; margin: 0; }
 body { font: 13px/1.45 var(--ui); color: var(--ink); background: var(--board); overflow: hidden; }
 button, input, select { font: inherit; color: inherit; }
-button { border: 1px solid var(--line); background: var(--raise); border-radius: 6px; padding: 5px 11px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-button:hover:not(:disabled) { border-color: var(--act); }
+button { border: 1px solid transparent; background: none; border-radius: 7px; padding: 5px 10px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 510; transition: background-color .14s, color .14s, border-color .14s, box-shadow .14s; }
+button:hover:not(:disabled) { background: var(--hover); }
+button.main, button.primary { background: var(--act); border-color: var(--act); color: var(--on-act); }
 button:disabled { opacity: .5; cursor: default; }
-button.main { background: var(--act); border-color: var(--act); color: var(--on-act); font-weight: 600; }
-button.main:hover:not(:disabled) { filter: brightness(1.08); }
+button.main { font-weight: 600; }
+button.main:hover:not(:disabled), button.primary:hover:not(:disabled) { filter: brightness(1.06); background: var(--act); }
 button.bare { border-color: transparent; background: none; padding: 4px 8px; }
 button.bare:hover:not(:disabled) { background: var(--pick); border-color: transparent; }
 button.bare svg { color: var(--soft); }
 button.icon { padding: 6px; }
 button.link { border: 0; background: none; padding: 0; color: var(--act); } button.link:hover { text-decoration: underline; }
 button.danger { color: var(--bad); }
-input, select { border: 1px solid var(--line); background: var(--raise); border-radius: 6px; padding: 5px 8px; min-width: 0; }
+input, select { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 5px 9px; min-width: 0; }
 input::placeholder { color: var(--soft); }
 input[type='checkbox'] { accent-color: var(--act); margin: 0; }
 :focus-visible { outline: 2px solid var(--act); outline-offset: 1px; }
@@ -36,21 +41,21 @@ kbd { font: 11px var(--code); opacity: .75; }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; flex: none; }
-.bar { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-bottom: 1px solid var(--line); min-height: 46px; }
-.views { display: flex; gap: 2px; border-bottom: 1px solid var(--line); align-items: center; padding: 0 10px; min-height: 36px; }
+.bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); min-height: 48px; background: var(--paper); }
+.views { display: flex; gap: 2px; border-bottom: 1px solid var(--line); align-items: center; padding: 0 12px; min-height: 38px; background: var(--paper); }
 .views > button.v { border: 0; background: none; border-radius: 0; padding: 8px 9px 7px; border-bottom: 2px solid transparent; color: var(--soft); }
 .views > button.v:hover:not(:disabled) { color: var(--ink); }
-.views > button.v.on { color: var(--ink); border-bottom-color: var(--act); font-weight: 600; }
+.views > button.v.on { color: var(--act); border-bottom-color: var(--act); font-weight: 620; }
 .views > button.v .soft { font-weight: 400; }
 .views input[type='search'] { padding: 3px 8px; width: 170px; }
 .form { display: grid; grid-template-columns: 150px minmax(0, 420px); gap: 9px 12px; align-items: center; padding: 14px 16px; }
 .scroll { overflow: auto; min-height: 0; flex: 1; }
-.chip { font-size: 11.5px; font-weight: 600; color: var(--e); background: color-mix(in srgb, var(--e) 13%, transparent); border-radius: 4px; padding: 1px 7px; white-space: nowrap; }
+.chip { font-size: 11.5px; font-weight: 600; color: var(--e); background: color-mix(in srgb, var(--e) 13%, transparent); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 .e-blue { --e: var(--act); } .e-amber { --e: var(--amber); } .e-red { --e: var(--bad); } .e-green { --e: var(--run); }
 .open { background: var(--warn); border-radius: 6px; padding: 2px 3px 2px 10px; display: flex; align-items: center; gap: 4px; }
 
 /* Lists in the side panel */
-.side h3 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 12px 8px 3px 12px; display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.side h3 { font-size: 11.5px; font-weight: 640; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); margin: 12px 8px 3px 12px; display: flex; align-items: center; gap: 6px; min-height: 22px; }
 .side h3 button { margin-left: auto; padding: 2px 6px; color: var(--ink); }
 .side h3.cutline { border-top: 1px solid var(--line); margin: 10px 0 0; padding: 7px 8px 2px 12px; }
 .it { position: relative; display: flex; align-items: center; margin: 0 6px; border-radius: 6px; min-height: 28px; }
