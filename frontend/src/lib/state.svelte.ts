@@ -1,5 +1,6 @@
 import type { ToolId } from './tools'
 import type { ExportDoc } from './export'
+import type { BodyMatch } from './api'
 import { api, onAI, type Comparison, type Conn, type DbObject, type LogFlow, type LogsView, type Project, type Proposal, type SolveTree, type TraceStep } from './api'
 
 export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools' | 'logs'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
@@ -43,7 +44,7 @@ export function openTool(id?: ToolId) {
 
 /** The open log selection. It stays while another tab is shown. */
 export const logs = $state({
-  view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0,
+  view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0, bodyMatches: [] as BodyMatch[], bodyQuery: '',
   query: '', state: 'all', sort: 'latest', dashboard: false, issues: false, busy: false,
   compare: -1, compareB: -1, compareOpen: false, picking: '' as '' | 'A' | 'B', changedOnly: false,
   valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
@@ -187,6 +188,32 @@ export async function swapCompare() {
   logs.compare = logs.compareB
   logs.compareB = a
   await loadComparison()
+}
+
+/** Searches inside every request and response body, not only the flow fields. */
+let bodySearch: ReturnType<typeof setTimeout> | null = null
+export function searchBodies() {
+  if (bodySearch) clearTimeout(bodySearch)
+  const query = logs.query.trim()
+  if (!query || !logs.view) { logs.bodyMatches = []; logs.bodyQuery = ''; return }
+  const scope = logs.scope === 'thread' ? '' : logs.scope
+  bodySearch = setTimeout(async () => {
+    try {
+      const found = await api.LogSearchBodies(query, scope)
+      if (logs.query.trim() !== query) return
+      logs.bodyMatches = found
+      logs.bodyQuery = query
+    } catch {
+      logs.bodyMatches = []
+    }
+  }, 220)
+}
+
+/** Opens the body a payload match was found in, on the flow that carried it. */
+export async function showBodyMatch(hit: BodyMatch) {
+  logs.selected = hit.index
+  logs.panel = ''
+  await showRaw('body', '', hit.payload)
 }
 
 /** Shows the raw lines or the body of the selected flow. */

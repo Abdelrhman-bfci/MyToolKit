@@ -430,3 +430,16 @@
 .fl .issue-hit:hover { background: var(--hover); color: var(--accent); }
 .fl .issue-hit-code { font-weight: 580; }
 .fl .issue-more { padding: 4px 20px 4px 34px; }
+
+/* Payload search: flows whose request or response body contains the query. */
+.fl .body-hits { border-bottom: 1px solid var(--divider); background: var(--hover); padding: 7px 0 8px; max-height: 42%; overflow: auto; }
+.fl .body-hits-head { display: flex; align-items: center; gap: 6px; padding: 0 14px 5px; font-size: 11.5px; color: var(--muted); }
+.fl .body-hits-head svg { color: var(--accent); }
+.fl .body-hits-head strong { color: var(--ink); font-weight: 600; }
+.fl .body-hit { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 14px; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.fl .body-hit:hover { background: var(--hover); }
+.fl .body-hit-top { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.fl .body-hit-code { font-weight: 580; }
+.fl .body-hit-text { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl .body-hit-text mark { background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--ink); border-radius: 2px; }
+.fl .body-hits-more { display: block; padding: 4px 14px 0; font-size: 11.5px; }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { flowDoc } from '../lib/export'
-  import { api, type LogCall, type LogEvent, type LogFlow, type TraceValue } from '../lib/api'
-  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openExport, openHistory, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, openSolve, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
+  import { api, type BodyMatch, type LogCall, type LogEvent, type LogFlow, type TraceValue } from '../lib/api'
+  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openExport, openHistory, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, openSolve, searchBodies, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
   import { stateName, stateTone, took } from '../lib/logfmt'
   import Icon from './Icon.svelte'
   import LogChatDrawer from './LogChatDrawer.svelte'
@@ -19,6 +19,21 @@ import Issues from './Issues.svelte'
   let openCall = $state<LogCall | null>(null)
   let openEvent = $state<LogEvent | null>(null)
 
+  /** Splits a snippet around the searched text so the match reads in place. */
+  const highlight = (text: string, query: string) => {
+    const q = query.trim()
+    if (!q) return [{ text, hit: false }]
+    const lower = text.toLowerCase(), needle = q.toLowerCase()
+    const parts: { text: string; hit: boolean }[] = []
+    let at = 0
+    for (let i = lower.indexOf(needle); i >= 0 && parts.length < 8; i = lower.indexOf(needle, at)) {
+      if (i > at) parts.push({ text: text.slice(at, i), hit: false })
+      parts.push({ text: text.slice(i, i + q.length), hit: true })
+      at = i + q.length
+    }
+    if (at < text.length) parts.push({ text: text.slice(at), hit: false })
+    return parts
+  }
   const view = $derived(logs.view)
   const list = $derived(logs.scope === 'trace' ? (view?.traces ?? []) : logs.scope === 'span' ? (view?.spans ?? []) : (view?.flows ?? []))
   const flow = $derived(list[logs.selected])
@@ -66,6 +81,14 @@ import Issues from './Issues.svelte'
       ?? { messages: [event], caller: event.caller, service: event.service, status: event.status, complete: true }
     openEvent = event
     openCall = call
+  }
+  /** Selects the flow a body match came from and opens the call that carried it. */
+  const openBodyMatch = (hit: BodyMatch) => {
+    logs.selected = hit.index
+    logs.panel = ''
+    const target = (logs.scope === 'trace' ? view?.traces : logs.scope === 'span' ? view?.spans : view?.flows)?.[hit.index]
+    const event = target?.events.find((e) => e.payload?.id === hit.payload)
+    if (event) openEventAt(event)
   }
   const exportFlow = async () => {
     if (!flow) return
@@ -135,13 +158,31 @@ import Issues from './Issues.svelte'
               <button aria-pressed={logs.scope === 'span'} onclick={() => { logs.scope = 'span'; logs.selected = 0 }}>Span ID</button>
             </div>
           {/if}
-          <label class="search"><input type="search" placeholder="Search flows, UID, service…" aria-label="Search flows" bind:value={logs.query} oninput={() => (logs.page = 0)} /><kbd>/</kbd></label>
+          <label class="search"><input type="search" placeholder="Search flows, UID, service, body…" aria-label="Search flows" bind:value={logs.query} oninput={() => { logs.page = 0; searchBodies() }} /><kbd>/</kbd></label>
           <div class="filters">
             {#each [['all', 'All'], ['error', 'Failed'], ['partial', 'Partial'], ['success', 'Complete']] as [id, name] (id)}
               <button aria-pressed={logs.state === id} onclick={() => { logs.state = id; logs.page = 0 }}>{name}<span class="count">{(counts as any)[id] ?? 0}</span></button>
             {/each}
           </div>
         </div>
+        {#if logs.query.trim() && logs.bodyMatches.length}
+          <div class="body-hits">
+            <div class="body-hits-head"><Icon name="FileSearch" size={14} /><strong>{logs.bodyMatches.length}</strong><span class="soft">{logs.bodyMatches.length === 1 ? 'flow' : 'flows'} with the text inside a body</span></div>
+            {#each logs.bodyMatches.slice(0, 20) as hit (hit.index + ':' + hit.payload)}
+              <button class="body-hit" title="Open this body" onclick={() => openBodyMatch(hit)}>
+                <span class="body-hit-top">
+                  <span class="pill {hit.where === 'response' ? 'ok' : ''}">{hit.where}</span>
+                  <span class="body-hit-code cut">{hit.label || hit.code}</span>
+                  <span class="soft mono">line {hit.line}{hit.count > 1 ? ` · ${hit.count} lines` : ''}</span>
+                </span>
+                <span class="body-hit-text mono">{#each highlight(hit.snippet, logs.bodyQuery) as part}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
+              </button>
+            {/each}
+            {#if logs.bodyMatches.length > 20}
+              <span class="soft body-hits-more">Showing the newest 20 of {logs.bodyMatches.length}.</span>
+            {/if}
+          </div>
+        {/if}
         <div class="list">
           {#each visible as f, i (f.scope + f.id + i)}
             <div class="flowrow" class:on={list[logs.selected] === f}>

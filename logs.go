@@ -237,6 +237,18 @@ func (a *App) LogIssues(scope string) (*logs.IssueReport, error) {
 	return logs.CollectIssues(flowsFor(session, scope)), nil
 }
 
+// LogSearchBodies finds a term inside the request and response bodies of every
+// flow, so a value that never appears in a flow field can still be found.
+func (a *App) LogSearchBodies(query, scope string) ([]logs.BodyMatch, error) {
+	a.logs.mu.Lock()
+	session := a.logs.session
+	a.logs.mu.Unlock()
+	if session == nil {
+		return nil, errors.New("no logs are open")
+	}
+	return logs.SearchBodies(flowsFor(session, scope), session.Bodies, query), nil
+}
+
 // flowsFor picks the flow list a scope reads.
 func flowsFor(session *logs.Session, scope string) []*logs.Flow {
 	switch scope {
