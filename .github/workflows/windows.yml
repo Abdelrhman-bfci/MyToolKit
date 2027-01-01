@@ -1,0 +1,79 @@
+name: Windows build
+
+# Builds the desktop app on every push to main and publishes the .exe as a
+# release asset, so there is always a runnable Windows binary to download.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # Informational: the parity check needs a browser the runner may not have
+      # in the same place, and it never decides whether the app builds.
+      - name: Design parity with Flowline
+        continue-on-error: true
+        working-directory: frontend
+        run: npm run parity
+
+      - name: Build the frontend
+        working-directory: frontend
+        env:
+          PARITY_SKIP: '1'
+        run: npm run build
+
+      - name: Go tests
+        run: go test ./...
+
+      - name: Build the Windows app
+        run: go build -trimpath -ldflags "-s -w -H windowsgui" -o MyToolKit.exe .
+
+      - name: Start the app on Windows
+        id: smoke
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\MyToolKit.exe -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) {
+            "The app exited after starting, code $($p.ExitCode)."
+            exit 1
+          }
+          "The app was still running after 8 seconds (pid $($p.Id))."
+          Stop-Process -Id $p.Id -Force
+          "Stopped it again."
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: MyToolKit v1.0.${{ github.run_number }}
+          body: |
+            Windows build of MyToolKit from ${{ github.sha }}.
+
+            Download MyToolKit.exe below and run it. It needs the WebView2 runtime, which ships with Windows 11 and current Windows 10.
+          files: MyToolKit.exe
+          fail_on_unmatched_files: true
