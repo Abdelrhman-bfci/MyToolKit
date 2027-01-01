@@ -773,6 +773,16 @@ func summarize(id string, events []*Event, traceView bool) *Flow {
 		}
 	}
 	flow := &Flow{ID: id, HasAsync: hasAsync, Events: events, Issues: issues, Integrations: integrations}
+	// The window reads these as arrays. A nil slice would cross the bridge as null.
+	if flow.Events == nil {
+		flow.Events = []*Event{}
+	}
+	if flow.Issues == nil {
+		flow.Issues = []*Event{}
+	}
+	if flow.Integrations == nil {
+		flow.Integrations = []*Call{}
+	}
 	if len(events) > 0 {
 		flow.Thread = events[0].Thread
 		flow.Start = events[0].Time

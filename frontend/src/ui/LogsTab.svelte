@@ -204,7 +204,7 @@
       </aside>
 
       <section class="detail">
-        {#if view.notes.length}
+        {#if (view.notes ?? []).length}
           {#each view.notes as note (note)}<p class="note">{note}</p>{/each}
         {/if}
         {#if flow}
@@ -270,7 +270,7 @@
                     <span class="num">{took(call.duration)}</span>
                   </div>
                 {/each}
-                {#if flow.integrations.length}
+                {#if (flow.integrations ?? []).length}
                   <div class="slowest"><span>Longest downstream call</span><strong>{slowest.service ?? '—'} · {took(slowest.duration)}</strong></div>
                 {/if}
               </div>
@@ -312,9 +312,9 @@
 
           <section class="card records">
             <div class="tabs" role="tablist">
-              <button role="tab" aria-pressed={logs.records === 'calls'} onclick={() => (logs.records = 'calls')}>Calls <span class="count">{flow.integrations.length}</span></button>
-              <button role="tab" aria-pressed={logs.records === 'issues'} onclick={() => (logs.records = 'issues')}>Issues <span class="count" class:error={flow.issues.length}>{flow.issues.length}</span></button>
-              <button role="tab" aria-pressed={logs.records === 'events'} onclick={() => (logs.records = 'events')}>Events <span class="count">{flow.events.length}</span></button>
+              <button role="tab" aria-pressed={logs.records === 'calls'} onclick={() => (logs.records = 'calls')}>Calls <span class="count">{(flow.integrations ?? []).length}</span></button>
+              <button role="tab" aria-pressed={logs.records === 'issues'} onclick={() => (logs.records = 'issues')}>Issues <span class="count" class:error={(flow.issues ?? []).length}>{(flow.issues ?? []).length}</span></button>
+              <button role="tab" aria-pressed={logs.records === 'events'} onclick={() => (logs.records = 'events')}>Events <span class="count">{(flow.events ?? []).length}</span></button>
               <span style="flex:1"></span>
             </div>
             {#if logs.records === 'calls'}
