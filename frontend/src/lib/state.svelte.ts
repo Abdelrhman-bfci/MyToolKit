@@ -44,7 +44,7 @@ export function openTool(id?: ToolId) {
 /** The open log selection. It stays while another tab is shown. */
 export const logs = $state({
   view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0,
-  query: '', state: 'all', sort: 'latest', dashboard: false, busy: false,
+  query: '', state: 'all', sort: 'latest', dashboard: false, issues: false, busy: false,
   compare: -1, compareB: -1, compareOpen: false, picking: '' as '' | 'A' | 'B', changedOnly: false,
   valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
   pane: 'graph' as 'graph' | 'events' | 'details' | 'timeline', steps: null as TraceStep[] | null,
@@ -60,6 +60,7 @@ export async function openLogs() {
   logs.view = v
   logs.selected = 0
   logs.dashboard = false
+  logs.issues = false
   logs.panel = ''
   logs.scope = 'thread'
   open('logs', '', '')
@@ -71,6 +72,7 @@ export async function openRecentLogs(id: string) {
   logs.view = v
   logs.selected = 0
   logs.dashboard = false
+  logs.issues = false
   logs.panel = ''
   open('logs', '', '')
 }
@@ -83,6 +85,7 @@ export function closeHistory() { logs.history = false }
 /** Shows one flow the dashboard pointed at. */
 export function showFlow(index: number) {
   logs.dashboard = false
+  logs.issues = false
   logs.selected = index
   logs.panel = ''
   logs.records = 'calls'

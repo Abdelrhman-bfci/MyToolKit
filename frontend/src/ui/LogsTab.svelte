@@ -10,6 +10,7 @@
   import Compare from './Compare.svelte'
   import CallDrawer from './CallDrawer.svelte'
   import Dashboard from './Dashboard.svelte'
+import Issues from './Issues.svelte'
   import ExportDrawer from './ExportDrawer.svelte'
   import HistoryDrawer from './HistoryDrawer.svelte'
   import '../logs.css'
@@ -92,7 +93,8 @@
     <span style="flex:1"></span>
     <span class="local">Local analysis</span>
     {#if view}
-      <button class="text-btn" aria-pressed={logs.dashboard} title="Response time dashboard" aria-label="Response time dashboard" onclick={() => (logs.dashboard = !logs.dashboard)}><Icon name="ChartNoAxesColumn" /><span>Dashboard</span></button>
+      <button class="text-btn" aria-pressed={logs.dashboard} title="Response time dashboard" aria-label="Response time dashboard" onclick={() => { logs.dashboard = !logs.dashboard; logs.issues = false }}><Icon name="ChartNoAxesColumn" /><span>Dashboard</span></button>
+      <button class="text-btn" aria-pressed={logs.issues} title="Every issue grouped by type" aria-label="Issues" onclick={() => { logs.issues = !logs.issues; logs.dashboard = false }}><Icon name="TriangleAlert" /><span>Issues</span></button>
       <button class="text-btn" title="Recent logs" aria-label="Log history" onclick={openHistory}><Icon name="History" /><span>History</span></button>
     {/if}
     <button class="primary" onclick={open}>Open logs</button>
@@ -106,6 +108,8 @@
     </div>
   {:else if logs.dashboard}
     <div class="body dashboard"><Dashboard /></div>
+  {:else if logs.issues}
+    <div class="body dashboard"><Issues /></div>
   {:else}
     <div class="body">
       <aside class="rail">

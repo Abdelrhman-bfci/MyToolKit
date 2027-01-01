@@ -414,3 +414,19 @@
 .fl .export-preview { margin: 0; flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; font: 11.5px/1.6 var(--mono); color: var(--ink); white-space: pre-wrap; word-break: break-word; }
 .fl .export-foot { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); font-size: 12px; }
 .fl .export-foot .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
+
+/* Issues: the dashboard's table, gathering every flow's issues by type. */
+.fl #issues-view { flex: 1; min-width: 0; overflow: auto; padding: 23px var(--pad) 32px; outline: none; font-variant-numeric: tabular-nums; }
+.fl #issues-view > * { max-width: 1550px; margin-inline: auto; }
+.fl #issues-view .panel-head > svg { color: var(--accent); }
+.fl #issues-view .panel-head h2 { font-size: 15px; }
+.fl #issues-view .dash-table { margin-top: 18px; }
+.fl #issues-view .stat-sub.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl .issue-message { display: block; font-weight: 400; font-size: 12px; margin-top: 1px; max-width: 44ch; }
+.fl .issue-track { width: 84px; }
+.fl .issue-hits td { padding: 0; background: var(--hover); }
+.fl .issue-list { display: flex; flex-direction: column; padding: 4px 0 8px; }
+.fl .issue-hit { display: grid; grid-template-columns: minmax(120px, 200px) 1fr auto 16px; align-items: center; gap: 10px; padding: 6px 20px 6px 34px; background: none; border: 0; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.fl .issue-hit:hover { background: var(--hover); color: var(--accent); }
+.fl .issue-hit-code { font-weight: 580; }
+.fl .issue-more { padding: 4px 20px 4px 34px; }

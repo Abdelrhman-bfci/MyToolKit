@@ -226,14 +226,30 @@ func (a *App) LogPayload(id int) (string, error) {
 	return "", errors.New("that body is no longer open")
 }
 
-func flowAt(session *logs.Session, index int, scope string) *logs.Flow {
-	list := session.Flows
+// LogIssues groups every issue in the open logs by type, across all flows.
+func (a *App) LogIssues(scope string) (*logs.IssueReport, error) {
+	a.logs.mu.Lock()
+	session := a.logs.session
+	a.logs.mu.Unlock()
+	if session == nil {
+		return nil, errors.New("no logs are open")
+	}
+	return logs.CollectIssues(flowsFor(session, scope)), nil
+}
+
+// flowsFor picks the flow list a scope reads.
+func flowsFor(session *logs.Session, scope string) []*logs.Flow {
 	switch scope {
 	case "trace":
-		list = session.Traces
+		return session.Traces
 	case "span":
-		list = session.Spans
+		return session.Spans
 	}
+	return session.Flows
+}
+
+func flowAt(session *logs.Session, index int, scope string) *logs.Flow {
+	list := flowsFor(session, scope)
 	if index < 0 || index >= len(list) {
 		return nil
 	}

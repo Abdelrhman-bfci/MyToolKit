@@ -74,6 +74,12 @@ export interface RecentLog { id: string; openedAt: number; files: string[] }
 export interface LogHistory { entries: RecentLog[]; restore: boolean }
 export interface CompareRow { a?: any; b?: any; i: number; j: number; change: string }
 export interface Comparison { calls: CompareRow[]; events: CompareRow[]; settings: CompareRow[]; issues: CompareRow[] }
+export interface IssueHit { index: number; id: string; code: string; start?: number; line?: number }
+export interface IssueGroup {
+  key: string; kind: string; service?: string; code?: string; status?: string; message?: string
+  site?: string; http?: string; count: number; flows: number; first?: number; last?: number; hits: IssueHit[]
+}
+export interface IssueReport { total: number; flows: number; scanned: number; groups: IssueGroup[] }
 export interface TraceValue { line: number; label?: string; name?: string; raw: string; format?: string }
 export interface SolveFile { path: string; size: number }
 export interface SolveTree { dir: string; files: SolveFile[]; branch: string; repo: boolean; skipped: number; cut: boolean }
@@ -89,6 +95,7 @@ interface Api {
   LogRaw(index: number, scope: string, source: string): Promise<string>
   LogPayload(id: number): Promise<string>
   LogCompare(first: number, second: number, scope: string, valuesOnly: boolean): Promise<Comparison>
+  LogIssues(scope: string): Promise<IssueReport>
   FormatLogXML(text: string): Promise<string>
   FormatXML(text: string): Promise<string>
   FormatJSON(text: string): Promise<string>

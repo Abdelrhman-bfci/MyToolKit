@@ -1,6 +1,9 @@
 // Flowline's icons are lucide's: the same paths, the same 24 unit grid, the
 // same 1.8 stroke. Generated from lucide, so nothing here is a lookalike.
 export const ICONS: Record<string, string> = {
+  TriangleAlert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  Waypoints: '<path d="m10.586 5.414-5.172 5.172"/><path d="m18.586 13.414-5.172 5.172"/><path d="M6 12h12"/><circle cx="12" cy="20" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="4" cy="12" r="2"/>',
+  Repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
   ArrowLeft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   ArrowUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
   ArrowDown: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
