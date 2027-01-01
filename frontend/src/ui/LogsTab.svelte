@@ -59,8 +59,15 @@
     await openLogs()
     history = (await attempt(() => api.RecentLogs())) ?? []
   }
-  const pick = (i: number) => { logs.selected = i; logs.panel = ''; if (logs.compare >= 0) loadComparison(); if (logs.pane === 'details') { logs.steps = null; loadSteps() } }
+  const pick = (i: number) => { logs.selected = i; logs.panel = ''; if (logs.compare >= 0) { logs.records = 'comparison'; loadComparison() } if (logs.pane === 'details') { logs.steps = null; loadSteps() } }
   const failed = (call: LogCall) => call.status != null && call.status !== '' && call.status !== '200'
+  const counts = $derived({
+    all: list.length,
+    error: list.filter((f) => f.state === 'error').length,
+    partial: list.filter((f) => f.state === 'partial').length,
+    success: list.filter((f) => f.state === 'success').length,
+  })
+  const slowest = $derived((flow?.integrations ?? []).filter((c) => c.duration != null).sort((a, b) => (b.duration ?? 0) - (a.duration ?? 0))[0] ?? { service: '—', duration: 0 })
   const sideA = $derived(logs.compare >= 0 ? list[logs.compare] : undefined)
   const comparing = $derived(logs.compare >= 0 && logs.compare !== logs.selected)
   type Group = [string, CompareRow[]]
@@ -89,8 +96,8 @@
     {#if view}
       <button class="text-btn" title={view.files.join('\n')}>{view.files.length === 1 ? view.files[0] : `${view.files.length} files`}</button>
     {/if}
-    <span class="local">Local analysis</span>
     <span style="flex:1"></span>
+    <span class="local">Local analysis</span>
     {#if view}
       <button class="text-btn" aria-pressed={!logs.dashboard} onclick={() => (logs.dashboard = false)}>Flows</button>
       <button class="text-btn" aria-pressed={logs.dashboard} onclick={() => (logs.dashboard = true)}>Dashboard</button>
@@ -161,12 +168,16 @@
           <div class="row">
             <h2>Flows</h2><span class="count">{shown.length}{shown.length !== list.length ? ` of ${list.length}` : ''}</span>
             <span style="flex:1"></span>
-            <select aria-label="Sort flows" bind:value={logs.sort}>
-              <option value="latest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="slowest">Longest duration</option>
-              <option value="fastest">Shortest duration</option>
-            </select>
+            <button class="select-btn" aria-pressed={logs.starred} title="Show only marked flows" aria-label="Show only marked flows" onclick={() => { logs.starred = !logs.starred; logs.page = 0 }}><Icon name="star" /></button>
+            <label class="select-btn" title={logs.sort === 'latest' ? 'Newest first' : logs.sort === 'oldest' ? 'Oldest first' : logs.sort === 'slowest' ? 'Longest duration' : 'Shortest duration'}>
+              <Icon name="row" />
+              <select aria-label="Sort flows" bind:value={logs.sort}>
+                <option value="latest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="slowest">Longest duration</option>
+                <option value="fastest">Shortest duration</option>
+              </select>
+            </label>
           </div>
           {#if grouping}
             <div class="segments" role="group" aria-label="Group logs by">
@@ -178,21 +189,20 @@
           <label class="search"><input type="search" placeholder="Search flows, UID, service…" aria-label="Search flows" bind:value={logs.query} oninput={() => (logs.page = 0)} /><kbd>/</kbd></label>
           <div class="filters">
             {#each [['all', 'All'], ['error', 'Failed'], ['partial', 'Partial'], ['success', 'Complete']] as [id, name] (id)}
-              <button aria-pressed={logs.state === id} onclick={() => { logs.state = id; logs.page = 0 }}>{name}</button>
+              <button aria-pressed={logs.state === id} onclick={() => { logs.state = id; logs.page = 0 }}>{name}<span class="count">{(counts as any)[id] ?? 0}</span></button>
             {/each}
-            <button aria-pressed={logs.starred} title="Show only marked flows" onclick={() => { logs.starred = !logs.starred; logs.page = 0 }}>★</button>
           </div>
         </div>
         <div class="list">
           {#each visible as f, i (f.scope + f.id + i)}
             <div class="flowrow" class:on={list[logs.selected] === f}>
             <button class="flow" aria-current={list[logs.selected] === f} onclick={() => pick(list.indexOf(f))}>
-              <span class="dot {f.state}"></span>
+              <span class="state-icon {f.state}"><Icon name={f.state === 'error' ? 'alert' : f.state === 'partial' ? 'half' : 'check'} /></span>
               <span style="min-width:0">
                 <span class="code cut">{f.code || f.id}</span>
-                <span class="meta"><span class="cut">{f.threads?.length ? `${f.threads.length} threads` : f.thread || '—'}</span>{#if f.entryCode}<span>·</span><span class="cut">{f.entryCode}</span>{/if}</span>
+                <span class="meta"><span class="cut">{f.threads?.length ? `${f.threads.length} threads` : f.thread || '—'}</span>{#if f.entryCode}<span>·</span><span class="cut">{f.entryCode}</span>{/if}<span>·</span><span>{clock(f.start)}</span></span>
               </span>
-              <span class="when">{took(f.duration)}<br />{clock(f.start)}</span>
+              <span class="when">{took(f.duration)}</span>
             </button>
             <button class="star" title={isMarked(f.scope ?? '', f.id) ? 'Remove the mark' : 'Mark this flow'} aria-label={isMarked(f.scope ?? '', f.id) ? 'Remove the mark' : 'Mark this flow'} aria-pressed={isMarked(f.scope ?? '', f.id)} onclick={() => toggleBookmark(f.scope ?? '', f.id)}>{isMarked(f.scope ?? '', f.id) ? '★' : '☆'}</button>
             </div>
@@ -213,21 +223,21 @@
           <div class="head">
             <div class="title">
               <h1>{flow.code || flow.id}</h1>
-              <div class="ids">
-                <span class="pill {stateOf(flow)}">{stateName(flow)}</span>
-                <span class="pill">{took(flow.duration)}</span>
-                <span class="pill mono" title="Flow id">{flow.id}</span>
-                {#if flow.thread}<span class="pill">thread {flow.thread}</span>{/if}
-                {#if flow.traceId}<span class="pill mono">trace {flow.traceId.slice(0, 12)}…</span>{/if}
-                {#if flow.status}<span class="pill {flow.status === '200' ? 'ok' : 'bad'}">status {flow.status}</span>{/if}
-              </div>
+              <span class="pill {stateOf(flow)}">{stateName(flow)}</span>
+              {#if flow.status}<span class="status-code {flow.status === '200' ? 'ok' : 'bad'}">{flow.status}</span>{/if}
             </div>
             <div class="flow-actions">
             <button class="text-btn" aria-pressed={logChat.open} onclick={() => openLogChat()}>Ask Cursor</button>
             <button class="text-btn" aria-pressed={solve.open} onclick={() => (solve.open = !solve.open)}>Solve</button>
-            <button class="text-btn" aria-pressed={logs.compare === logs.selected} onclick={() => { markCompare() }}>{logs.compare === logs.selected ? 'Stop comparing' : 'Compare'}</button>
+            <button class="text-btn" aria-pressed={logs.compare === logs.selected} onclick={() => { markCompare(); if (logs.compare >= 0) logs.records = 'comparison' }}>{logs.compare === logs.selected ? 'Stop comparing' : 'Compare'}</button>
             <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
             <button class="text-btn" onclick={() => showRaw('raw')}>Raw log</button>
+            </div>
+            <div class="meta">
+              <span>{took(flow.duration)}</span>
+              <span class="meta-id"><code>{flow.id}</code></span>
+              {#if flow.thread}<span>thread {flow.thread}</span>{/if}
+              {#if flow.traceId}<span>trace {flow.traceId.slice(0, 12)}…</span>{/if}
             </div>
           </div>
 
@@ -251,15 +261,16 @@
                 {#each flow.integrations as call, i (i)}
                   {@const first = call.messages[0]?.time ?? start}
                   {@const offset = Math.max(0, first - start)}
-                  {@const width = Math.max(2, ((call.duration ?? 0) / span) * 100)}
                   <div class="lane">
-                    <span class="who cut">{call.caller ?? '—'} → {call.service ?? '—'}</span>
-                    <span class="track"><span class="bar {failed(call) ? 'bad' : call.complete ? 'ok' : 'part'}" style="left: {Math.min(98, (offset / span) * 100)}%; width: {Math.min(100, width)}%" title="{took(call.duration)}"></span></span>
+                    <span class="timing-name"><strong class="cut">{call.service ?? '—'}</strong><span class="soft cut">{call.messages[0]?.code ?? call.caller ?? ''}</span></span>
+                    <span class="track"><span class="bar {failed(call) ? 'error' : call.complete ? 'success' : 'partial'}" style="left: {Math.min(99, (offset / span) * 100)}%; width: {Math.min(100, Math.max(0.8, ((call.duration ?? 0) / span) * 100))}%" title="+{took(offset)} · {took(call.duration)}"></span></span>
                     <span class="num">{took(call.duration)}</span>
                   </div>
                 {/each}
+                {#if flow.integrations.length}
+                  <div class="slowest"><span>Longest downstream call</span><strong>{slowest.service ?? '—'} · {took(slowest.duration)}</strong></div>
+                {/if}
               </div>
-            
             {:else}
               {#if logs.steps}
                 {#each logs.steps as step, i (i)}
@@ -282,7 +293,6 @@
               {:else}
                 <p class="empty">Reading the classes…</p>
               {/if}
-            
             {/if}
           </section>
 
@@ -361,19 +371,76 @@
             </section>
           {/if}
 
-          {#if comparing}
-            <section class="card">
-              <header><h2>A {sideA?.code ?? ''} → B {flow.code}</h2><span class="count">{changed} differences</span><span style="flex:1"></span><button class="text-btn" aria-pressed={logs.valuesOnly} title="Ignore measured timings" onclick={() => { logs.valuesOnly = !logs.valuesOnly; loadComparison() }}>Values only</button><button class="text-btn" onclick={() => markCompare()}>Clear</button></header>
+          <section class="card records">
+            <div class="tabs" role="tablist">
+              <button role="tab" aria-pressed={logs.records === 'calls'} onclick={() => (logs.records = 'calls')}>Calls <span class="count">{flow.integrations.length}</span></button>
+              <button role="tab" aria-pressed={logs.records === 'issues'} onclick={() => (logs.records = 'issues')}>Issues <span class="count" class:error={flow.issues.length}>{flow.issues.length}</span></button>
+              <button role="tab" aria-pressed={logs.records === 'events'} onclick={() => (logs.records = 'events')}>Events <span class="count">{flow.events.length}</span></button>
+              {#if comparing}
+                <button role="tab" aria-pressed={logs.records === 'comparison'} onclick={() => (logs.records = 'comparison')}>Comparison <span class="count">{changed}</span></button>
+              {/if}
+              <span style="flex:1"></span>
+              {#if comparing && logs.records === 'comparison'}
+                <button class="text-btn" aria-pressed={logs.valuesOnly} title="Ignore measured timings" onclick={() => { logs.valuesOnly = !logs.valuesOnly; loadComparison() }}>Values only</button>
+                <button class="text-btn" onclick={() => markCompare()}>Clear</button>
+              {/if}
+            </div>
+            {#if logs.records === 'calls'}
+              <div class="rows">
+                <div class="rowline head"><span></span><span>Call</span><span>Request</span><span>Time</span><span>Status</span></div>
+                {#each flow.integrations as call, i (i)}
+                  <div class="rowline">
+                    <span class="dot {call.complete ? (failed(call) ? 'error' : 'success') : 'partial'}"></span>
+                    <span class="service cut">{call.caller ?? '—'} <span class="arrow">→</span> {call.service ?? '—'}</span>
+                    <span class="soft cut mono">{call.request ?? 'no request id'}</span>
+                    <span class="num">{took(call.duration)}</span>
+                    <span class="status-code {call.status == null ? '' : failed(call) ? 'bad' : 'ok'}">{call.status ?? 'no status'}</span>
+                  </div>
+                {:else}
+                  <p class="empty">No call was recorded for this request.</p>
+                {/each}
+              </div>
+            {:else if logs.records === 'issues'}
+              <div class="rows">
+                <div class="rowline head"><span></span><span>Issue</span><span>Message</span><span>Status</span><span>Request</span></div>
+                {#each flow.issues as issue, i (i)}
+                  <div class="rowline">
+                    <span class="dot error"></span>
+                    <span class="service cut">{issue.code ?? 'Exception'}</span>
+                    <span class="soft cut">{issue.statusMessage ?? issue.site ?? issue.service ?? ''}</span>
+                    <span>{#if issue.status ?? issue.http}<span class="status-code bad">{issue.status ?? issue.http}</span>{/if}</span>
+                    <span class="pill mono">{issue.request ?? issue.exceptionId ?? ''}</span>
+                  </div>
+                {:else}
+                  <p class="empty">Nothing was logged as an issue in this request.</p>
+                {/each}
+              </div>
+            {:else if logs.records === 'events'}
+              <div class="rows">
+                <div class="rowline head"><span></span><span>Event</span><span>Detail</span><span>Time</span><span>Payload</span></div>
+                {#each flow.events as event, i (i)}
+                  <div class="rowline">
+                    <span class="dot {event.kind === 'exception' ? 'error' : event.kind === 'response' ? 'success' : 'partial'}"></span>
+                    <span class="service cut">{event.kind}{event.code ? ` · ${event.code}` : ''}{event.name ? ` · ${event.name}` : ''}</span>
+                    <span class="soft cut mono">{event.request ?? event.thread ?? ''}{event.value ? ` = ${event.value}` : ''}</span>
+                    <span class="num">{event.time != null ? clock(event.time) : '—'}</span>
+                    {#if event.payload}<button class="text-btn" onclick={() => showRaw('body', '', event.payload!.id)}>{event.payload.format}</button>{:else}<span class="soft">{event.status ?? ''}</span>{/if}
+                  </div>
+                {/each}
+              </div>
+            {:else}
+              <header class="compare-head"><h2>A {sideA?.code ?? ''} → B {flow.code}</h2><span class="count">{changed} differences</span></header>
               {#if logs.comparison}
                 {#each groups as [title, rows] (title)}
                   {#if rows.some((r) => r.change !== 'Same')}
                     <div class="group"><h3>{title}</h3>
+                      <div class="rowline head"><span></span><span>A · {sideA?.start != null ? clock(sideA.start) : sideA?.code ?? ''}</span><span>B · {flow.start != null ? clock(flow.start) : flow.code}</span><span>Change</span><span></span></div>
                       {#each rows.filter((r) => r.change !== 'Same') as row, i (i)}
                         <div class="rowline">
                           <span class="dot {row.change === 'Changed' ? 'partial' : row.change === 'Only A' ? 'error' : 'success'}"></span>
                           <span class="service cut">{label(title, row.a) || '—'}</span>
                           <span class="soft cut">{row.b ? label(title, row.b) : ''}</span>
-                          <span class="num">{row.change}</span>
+                          <span class="status-code {row.change === 'Changed' ? '' : row.change === 'Only A' ? 'bad' : 'ok'}">{row.change}</span>
                           <span></span>
                         </div>
                       {/each}
@@ -384,54 +451,7 @@
               {:else}
                 <p class="empty">Reading the differences…</p>
               {/if}
-            </section>
-          {/if}
-
-          <section class="card">
-            <header><h2>Calls</h2><span class="count">{flow.integrations.length}</span></header>
-            <div class="rows">
-              {#each flow.integrations as call, i (i)}
-                <div class="rowline">
-                  <span class="dot {call.complete ? (failed(call) ? 'error' : 'success') : 'partial'}"></span>
-                  <span class="service cut">{call.caller ?? '—'} <span class="arrow">→</span> {call.service ?? '—'}</span>
-                  <span class="soft cut mono">{call.request ?? 'no request id'}</span>
-                  <span class="num">{took(call.duration)}</span>
-                  <span class="pill {call.status == null ? 'warn' : failed(call) ? 'bad' : 'ok'}">{call.status ?? 'no status'}</span>
-                </div>
-              {/each}
-            </div>
-          </section>
-
-          {#if flow.issues.length}
-            <section class="card">
-              <header><h2>Issues</h2><span class="count">{flow.issues.length}</span></header>
-              <div class="rows">
-                {#each flow.issues as issue, i (i)}
-                  <div class="rowline">
-                    <span class="dot error"></span>
-                    <span class="service cut">{issue.code ?? 'Exception'}</span>
-                    <span class="soft cut">{issue.statusMessage ?? issue.site ?? issue.service ?? ''}</span>
-                    <span class="num">{issue.status ?? issue.http ?? ''}</span>
-                    <span class="pill mono">{issue.request ?? issue.exceptionId ?? ''}</span>
-                  </div>
-                {/each}
-              </div>
-            </section>
-          {/if}
-
-          <section class="card">
-            <header><h2>Events</h2><span class="count">{flow.events.length}</span></header>
-            <div class="rows">
-              {#each flow.events as event, i (i)}
-                <div class="rowline">
-                  <span class="dot {event.kind === 'exception' ? 'error' : event.kind === 'response' ? 'success' : 'partial'}"></span>
-                  <span class="service cut">{event.kind}{event.code ? ` · ${event.code}` : ''}{event.name ? ` · ${event.name}` : ''}</span>
-                  <span class="soft cut mono">{event.request ?? event.thread ?? ''}{event.value ? ` = ${event.value}` : ''}</span>
-                  <span class="num">{event.time != null ? clock(event.time) : '—'}</span>
-                  {#if event.payload}<button class="text-btn" onclick={() => showRaw('body', '', event.payload!.id)}>{event.payload.format}</button>{:else}<span class="soft">{event.status ?? ''}</span>{/if}
-                </div>
-              {/each}
-            </div>
+            {/if}
           </section>
         {:else}
           <div class="empty"><h1>Pick a flow</h1><p>Choose a request on the left to see its calls, issues and original lines.</p></div>
@@ -485,13 +505,24 @@
   .flowrow .flow { border-radius: 9px 0 0 9px; }
   .flowrow .flow:hover, .flowrow .flow[aria-current='true'] { background: none; box-shadow: none; }
   .star { color: var(--fl-faint); font-size: 13px; padding: 4px 8px; }
+  .rail-head .select-btn[aria-pressed='true'] { color: var(--fl-accent); background: var(--fl-accent-bg); }
   .star[aria-pressed='true'] { color: var(--fl-amber); }
   .pager { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px; border-top: 1px solid var(--fl-divider); }
-  .timeline { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-  .lane { display: grid; grid-template-columns: minmax(140px, 1.1fr) minmax(0, 3fr) 70px; gap: 10px; align-items: center; font-size: 12.5px; }
-  .track { position: relative; height: 12px; background: var(--fl-subtle); border-radius: 999px; overflow: hidden; }
-  .track .bar { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: var(--fl-accent); }
-  .track .bar.ok { background: var(--fl-green); } .track .bar.bad { background: var(--fl-red); } .track .bar.part { background: var(--fl-amber); }
+  .timeline { padding: 8px 10px; display: flex; flex-direction: column; }
+  .lane { display: grid; grid-template-columns: 20% minmax(0, 1fr) 85px; gap: 16px; align-items: center; padding: 6px 10px; border-radius: 7px; text-align: right; }
+  .lane:hover { background: var(--fl-subtle); }
+  .timing-name { display: grid; text-align: left; font-size: 12px; min-width: 0; }
+  .timing-name strong { font-weight: 560; }
+  .timing-name .soft { font-size: 11.5px; }
+  .track { position: relative; height: 18px; background: var(--fl-hover); border-radius: 5px; overflow: hidden; }
+  .track .bar { position: absolute; top: 0; bottom: 0; border-radius: 5px; opacity: .8; min-width: 3px; background: var(--fl-accent); }
+  .track .bar.success { background: var(--fl-green); } .track .bar.error { background: var(--fl-red); } .track .bar.partial { background: var(--fl-amber); }
+  .slowest { display: flex; align-items: center; gap: 8px; padding: 12px 10px 5px; color: var(--fl-muted); font-size: 12px; }
+  .slowest strong { color: var(--fl-accent); font-weight: 560; }
+  .state-icon { width: 18px; height: 18px; display: grid; place-items: center; margin-top: 1px; color: var(--fl-green); }
+  .state-icon svg { width: 18px; height: 18px; fill: var(--fl-green-bg); stroke-width: 2; }
+  .state-icon.error { color: var(--fl-red); } .state-icon.error svg { fill: var(--fl-red-bg); }
+  .state-icon.partial { color: var(--fl-amber); } .state-icon.partial svg { fill: var(--fl-amber-bg); }
   .step { border-bottom: 1px solid var(--fl-divider); } .step:last-child { border-bottom: 0; }
   .step summary { display: grid; grid-template-columns: 8px minmax(0, 1.3fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; cursor: pointer; font-size: 12.5px; }
   .step summary::-webkit-details-marker { display: none; }

@@ -107,9 +107,11 @@
 
 <style>
   .frame { height: 100%; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); grid-template-rows: 66px minmax(0, 1fr) 30px; } .frame.asking { grid-template-columns: var(--rail) minmax(0, 1fr) clamp(320px, 30vw, 460px); } aside { border-right: 1px solid var(--line); } main { background: var(--surface); }
-  .app-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 0 25px; background: var(--surface); border-bottom: 1px solid var(--line); }
-  .app-bar .brand { gap: 10px; font-size: 21px; letter-spacing: -.055em; font-weight: 740; }
-  .app-bar .mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; }
+  .app-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 25px; background: var(--surface); border-bottom: 1px solid var(--line); min-width: 0; overflow: hidden; }
+  .app-bar > .text-btn { flex: none; }
+  .app-bar .brand { flex: none; display: flex; align-items: center; gap: 10px; font-size: 21px; letter-spacing: -.055em; font-weight: 740; line-height: 1; }
+  .app-bar .mark { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; flex: none; }
+  .app-bar .mark :global(svg) { width: 17px; height: 17px; }
   .app-bar .product { color: var(--muted); border-left: 1px solid var(--line); padding-left: 18px; font-size: 14px; letter-spacing: -.015em; font-weight: 510; max-width: 30vw; }
   .app-bar .local { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 490; padding-left: 18px; border-left: 1px solid var(--line); height: 21px; }
   .app-bar .text-btn { gap: 8px; }

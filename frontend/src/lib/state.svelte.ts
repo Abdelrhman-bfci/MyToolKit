@@ -48,6 +48,7 @@ export const logs = $state({
   pane: 'graph' as 'graph' | 'events' | 'details' | 'timeline', steps: null as TraceStep[] | null,
   bookmarks: [] as string[], starred: false, page: 0,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
+  records: 'calls' as 'calls' | 'issues' | 'events' | 'comparison',
 })
 /** Opens log files and shows them in their own tab. */
 export async function openLogs() {
