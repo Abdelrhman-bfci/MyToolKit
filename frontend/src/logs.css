@@ -407,3 +407,10 @@
 .fl .history-footer { border-top: 1px solid var(--line); padding-top: 14px; font-size: 12.5px; }
 .fl .history-panel .history-hint { margin-top: -7px; }
 .fl .history-drawer { width: min(560px, 95vw); }
+
+/* Export: one page to attach, one text to paste */
+.fl .export-drawer { width: min(720px, 95vw); }
+.fl .export-panel { gap: 12px; }
+.fl .export-preview { margin: 0; flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; font: 11.5px/1.6 var(--mono); color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+.fl .export-foot { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); font-size: 12px; }
+.fl .export-foot .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }

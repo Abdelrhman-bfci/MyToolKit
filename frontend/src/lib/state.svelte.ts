@@ -1,4 +1,5 @@
 import type { ToolId } from './tools'
+import type { ExportDoc } from './export'
 import { api, onAI, type Comparison, type Conn, type DbObject, type LogFlow, type LogsView, type Project, type Proposal, type SolveTree, type TraceStep } from './api'
 
 export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools' | 'logs'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
@@ -50,7 +51,7 @@ export const logs = $state({
   bookmarks: [] as string[], starred: false, page: 0,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
   records: 'calls' as 'calls' | 'issues' | 'events' | 'comparison',
-  history: false, interval: -1,
+  history: false, interval: -1, exporting: null as ExportDoc | null,
 })
 /** Opens log files and shows them in their own tab. */
 export async function openLogs() {
@@ -73,6 +74,9 @@ export async function openRecentLogs(id: string) {
   logs.panel = ''
   open('logs', '', '')
 }
+/** Opens the export drawer on a document that is ready to save or copy. */
+export function openExport(doc: ExportDoc | null) { logs.exporting = doc }
+
 /** Opens the recent logs drawer, the way Flowline keeps them. */
 export function openHistory() { logs.history = true }
 export function closeHistory() { logs.history = false }

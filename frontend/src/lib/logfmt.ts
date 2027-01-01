@@ -24,3 +24,16 @@ export const shortService = (name?: string) => {
 }
 
 export const threadLabel = (f: LogFlow) => (f.threads?.length ? `${f.threads.length} threads` : f.thread ?? '')
+
+/** What a comparison row calls one side, the way the compare screen names it. */
+export const sideLabel = (side: any) => {
+  if (!side) return '—'
+  const parts = [side.caller ?? side.kind, side.service ?? side.code ?? side.name]
+  return parts.filter(Boolean).join(' · ')
+}
+/** The values a comparison row shows for one side. */
+export const sideValue = (side: any) => {
+  if (!side) return ''
+  const bits = [side.code, side.status, side.duration != null ? took(side.duration) : side.value, side.offset != null ? '+' + took(side.offset) : '']
+  return bits.filter((x) => x != null && x !== '').join(' · ')
+}

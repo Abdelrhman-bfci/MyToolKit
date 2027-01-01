@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { CompareRow, LogFlow } from '../lib/api'
   import { api } from '../lib/api'
-  import { closeCompare, loadComparison, logList, logs, setCompareSide, swapCompare, showRaw } from '../lib/state.svelte'
+  import { closeCompare, loadComparison, logList, logs, openExport, setCompareSide, swapCompare, showRaw } from '../lib/state.svelte'
+  import { compareDoc } from '../lib/export'
   import { diffLines, splitLines, type DiffRow } from '../lib/logdiff'
-  import { clock, dateTime, shortService, stateName, stateTone, threadLabel, took } from '../lib/logfmt'
+  import { clock, dateTime, shortService, sideLabel, sideValue, stateName, stateTone, threadLabel, took } from '../lib/logfmt'
   import Icon from './Icon.svelte'
 
   let tab = $state<'calls' | 'events' | 'settings' | 'issues' | 'original'>('calls')
@@ -31,6 +32,10 @@
   let originalState = $state<'idle' | 'reading' | 'ready' | 'failed'>('idle')
   let cursor = $state(-1)
 
+  const exportCompare = async () => {
+    if (!a || !b || !logs.comparison) return
+    openExport(await compareDoc(a, b, logs.comparison, logs.valuesOnly))
+  }
   let pick = $state<{ A?: string; B?: string }>({})
   const sourceOf = (f?: LogFlow, side?: 'A' | 'B') =>
     (side && pick[side]) || f?.logRanges?.[0]?.source || logs.view?.files?.[0] || ''
@@ -86,16 +91,8 @@
       .slice(0, 80)
   })
 
-  const label = (side: any) => {
-    if (!side) return '—'
-    const parts = [side.caller ?? side.kind, side.service ?? side.code ?? side.name]
-    return parts.filter(Boolean).join(' · ')
-  }
-  const value = (side: any) => {
-    if (!side) return ''
-    const bits = [side.code, side.status, side.duration != null ? took(side.duration) : side.value, side.offset != null ? '+' + took(side.offset) : '']
-    return bits.filter((x) => x != null && x !== '').join(' · ')
-  }
+  const label = sideLabel
+  const value = sideValue
   const tone = (change: string) => (change === 'Changed' ? '' : change === 'Same' ? 'ok' : 'bad')
   const open = async (f: LogFlow, raw: boolean) => {
     closeCompare()
@@ -111,6 +108,7 @@
       <span class="tile"><Icon name="switch" /></span>
       <h2>Compare flows</h2>
       <span style="flex:1"></span>
+      <button class="text-btn" disabled={!a || !b || !logs.comparison} onclick={exportCompare} title="Export this comparison"><Icon name="FileDown" size={15} />Export</button>
       <button class="text-btn" disabled={!!logs.picking} onclick={() => swapCompare()} title="Swap flows A and B">Swap</button>
       <button class="icon" aria-label="Close the comparison" onclick={() => closeCompare()}><Icon name="close" /></button>
     </header>

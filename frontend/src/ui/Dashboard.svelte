@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { logs, showFlow, openLogs } from '../lib/state.svelte'
+  import { logs, showFlow, openLogs, openExport } from '../lib/state.svelte'
+  import { dashboardDoc } from '../lib/export'
   import { clock, dateTime, took } from '../lib/logfmt'
   import type { LogRecord, LogRow } from '../lib/api'
 
@@ -133,6 +134,7 @@
       <h1>Request performance</h1>
       <p class="dash-note">Inbound requests · First request to last response on the same request UID</p>
     </div>
+    <button class="text-btn" onclick={() => view && openExport(dashboardDoc(view))}><Icon name="FileDown" />Export</button>
     <button class="text-btn" onclick={() => (logs.dashboard = false)}><Icon name="ArrowLeft" />Back to flows</button>
   </div>
 

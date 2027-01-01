@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { flowDoc } from '../lib/export'
   import { api, type LogCall, type LogEvent, type LogFlow, type TraceValue } from '../lib/api'
-  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openHistory, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, openSolve, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
+  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openExport, openHistory, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, openSolve, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
   import { stateName, stateTone, took } from '../lib/logfmt'
   import Icon from './Icon.svelte'
   import LogChatDrawer from './LogChatDrawer.svelte'
@@ -9,6 +10,7 @@
   import Compare from './Compare.svelte'
   import CallDrawer from './CallDrawer.svelte'
   import Dashboard from './Dashboard.svelte'
+  import ExportDrawer from './ExportDrawer.svelte'
   import HistoryDrawer from './HistoryDrawer.svelte'
   import '../logs.css'
 
@@ -63,6 +65,10 @@
       ?? { messages: [event], caller: event.caller, service: event.service, status: event.status, complete: true }
     openEvent = event
     openCall = call
+  }
+  const exportFlow = async () => {
+    if (!flow) return
+    openExport(await flowDoc(flow, view?.files ?? []))
   }
   const pick = (i: number) => { logs.selected = i; logs.panel = ''; if (logs.pane === 'details') { logs.steps = null; loadSteps() } }
   const failed = (call: LogCall) => call.status != null && call.status !== '' && call.status !== '200'
@@ -166,6 +172,7 @@
               {#if flow.status}<span class="status-code {flow.status === '200' ? 'ok' : 'bad'}">{flow.status}</span>{/if}
             </div>
             <div class="flow-actions">
+              <button class="text-btn" title="Export this flow as a page or as text" onclick={exportFlow}><Icon name="FileDown" size={15} />Export</button>
               <button class="compare-trigger" title="Compare two flows" onclick={() => openCompare()}><Icon name="switch" size={15} />Compare</button>
               <button class="chat-trigger" title="Ask Cursor about this flow" aria-pressed={logChat.open} onclick={() => openLogChat()}><Icon name="Sparkles" size={15} />Ask Cursor</button>
               <button class="icon-btn bookmark" aria-pressed={isMarked(logs.scope, flow.id)} title="Bookmark this flow" aria-label="Bookmark this flow" onclick={() => toggleBookmark(logs.scope, flow.id)}><Icon name="Bookmark" /></button>
@@ -338,6 +345,9 @@
 
   {#if logs.history}
     <HistoryDrawer />
+  {/if}
+  {#if logs.exporting}
+    <ExportDrawer doc={logs.exporting} onclose={() => openExport(null)} />
   {/if}
 </div>
 
