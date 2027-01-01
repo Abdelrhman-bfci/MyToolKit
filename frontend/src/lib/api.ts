@@ -40,9 +40,88 @@ export interface Past { time: string; conn: string; sql: string; ms: number; err
 
 export interface Question { chat: string; conn: string; text: string; sql: string; error: string; tables: string[] }
 
+export interface LogEvent {
+  kind: string; line?: number; time?: number; thread?: string; request?: string; async?: string; code?: string
+  caller?: string; service?: string; sender?: string; receiver?: string; status?: string; statusMessage?: string
+  clientUrl?: string; traceId?: string; spanId?: string; parentSpanId?: string; inferred?: boolean; causes?: string[]
+  site?: string; http?: string; exceptionId?: string; name?: string; value?: string; category?: string
+  component?: string; description?: string; endpoint?: string; direction?: string
+  payload?: { format: string; line: number; id: number; valueId: number; linked?: boolean }
+  refs?: { source: string; line: number }[]
+}
+export interface LogCall {
+  request?: string; messages: LogEvent[]; caller?: string; service?: string; receiver?: string
+  clientUrl?: string; status?: string; statusMessage?: string; complete: boolean; duration?: number
+}
+export interface LogFlow {
+  id: string; scope?: string; traceId?: string; spanIds?: string[]; entryCode?: string; threadOnly?: boolean
+  hasAsync: boolean; thread?: string; threads?: string[]; start?: number; duration?: number; code: string
+  status?: string; state: string; events: LogEvent[]; issues: LogEvent[]; integrations: LogCall[]
+  logRanges?: { source: string; ranges: { line: number; last: number }[] }[]
+}
+export interface LogRecord { index: number; label: string; time?: number; duration: number; status?: string }
+export interface LogRow {
+  key: string; label: string; calls: number; samples: number; average?: number; median?: number; p95?: number
+  slowest?: number; fastest?: number; known: number; errors: number; records?: LogRecord[]
+}
+export interface LogsView {
+  files: string[]; flows: LogFlow[]; traces: LogFlow[]; spans: LogFlow[]
+  stats: { unlinked?: number; unlinkedConfig?: number }
+  metrics: { rows: LogRow[]; trend: { start: number; end: number; samples: number; average?: number; p95?: number; records?: LogRecord[] }[]; totals: Record<string, any> }
+  notes: string[]
+}
+export interface RecentLog { id: string; openedAt: number; files: string[] }
+export interface LogHistory { entries: RecentLog[]; restore: boolean }
+export interface CompareRow { a?: any; b?: any; i: number; j: number; change: string }
+export interface Comparison { calls: CompareRow[]; events: CompareRow[]; settings: CompareRow[]; issues: CompareRow[] }
+export interface AlertThresholds { average: number; p95: number; slowest: number; newCodes: boolean }
+export interface AlertBaseline { key: string; files: string[]; average: number; p95: number; slowest: number; flows: number; codes: string[]; updatedAt: number }
+export interface LogAlert { kind: string; message: string; was: number; now: number; code?: string }
+export interface AlertReport { key: string; files: string[]; baseline?: AlertBaseline; thresholds: AlertThresholds; alerts: LogAlert[]; first: boolean }
+export interface BodyMatch { index: number; id: string; code: string; where: string; payload: number; label?: string; line: number; snippet: string; count: number }
+export interface IssueHit { index: number; id: string; code: string; start?: number; line?: number }
+export interface IssueGroup {
+  key: string; kind: string; service?: string; code?: string; status?: string; message?: string
+  site?: string; http?: string; count: number; flows: number; first?: number; last?: number; hits: IssueHit[]
+}
+export interface IssueReport { total: number; flows: number; scanned: number; groups: IssueGroup[] }
+export interface TraceValue { line: number; label?: string; name?: string; raw: string; format?: string }
+export interface SolveFile { path: string; size: number }
+export interface SolveTree { dir: string; files: SolveFile[]; branch: string; repo: boolean; skipped: number; cut: boolean }
+export interface PatchFile { oldPath: string; newPath: string; new?: boolean; deleted?: boolean; hunks: number; added: number; removed: number }
+export interface Proposal { diff: string; files: PatchFile[] }
+export interface TraceStep { name: string; activity?: string; thread?: string; spanId?: string; time?: number; line: number; methods?: string[]; records: number; input: TraceValue[]; output: TraceValue[]; config: TraceValue[]; issues: LogEvent[] }
+
 interface Api {
   Shown(page: { asked: number; answered: number; files: number; runs: number }): Promise<void>
   SaveBytes(name: string, b64: string): Promise<string>
+  SaveExportPDF(name: string, doc: string): Promise<string>
+  OpenLogs(): Promise<LogsView | null>
+  ReadLogs(files: string[]): Promise<LogsView>
+  LogRaw(index: number, scope: string, source: string): Promise<string>
+  LogPayload(id: number): Promise<string>
+  LogCompare(first: number, second: number, scope: string, valuesOnly: boolean): Promise<Comparison>
+  LogIssues(scope: string): Promise<IssueReport>
+  LogSearchBodies(query: string, scope: string): Promise<BodyMatch[]>
+  LogAlerts(): Promise<AlertReport>
+  LogAcceptBaseline(): Promise<AlertReport>
+  LogResetAlerts(): Promise<void>
+  FormatLogXML(text: string): Promise<string>
+  FormatXML(text: string): Promise<string>
+  FormatJSON(text: string): Promise<string>
+  LogSteps(index: number, scope: string, source: string): Promise<TraceStep[]>
+  LogSummary(index: number, scope: string): Promise<string>
+  SolveChoose(): Promise<SolveTree | null>
+  SolveScan(dir: string): Promise<SolveTree>
+  SolvePropose(folder: string, files: string[], evidence: string): Promise<Proposal>
+  SolveApply(folder: string, diff: string, message: string, branch: string): Promise<string>
+  AskLog(chat: string, text: string, summary: string): Promise<{ text: string; sent: string; firstMs: number; ms: number; stopped: boolean }>
+  LogHistory(): Promise<LogHistory>
+  RestoreOnStartup(on: boolean): Promise<LogHistory>
+  RecentLogs(): Promise<RecentLog[]>
+  OpenRecentLog(id: string): Promise<LogsView>
+  RemoveRecentLog(id: string): Promise<void>
+  ClearRecentLogs(): Promise<void>
   AISettings(): Promise<{ hasKey: boolean; model: string }>
   SaveAISettings(key: string, model: string): Promise<void>
   ForgetAIKey(): Promise<void>
