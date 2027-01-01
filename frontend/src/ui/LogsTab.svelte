@@ -1,9 +1,12 @@
 <script lang="ts">
   import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
   import { askLog, attempt, clearLogChat, formatBody, formatRaw, isMarked, loadComparison, loadSteps, logChat, logs, markCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
+  import Icon from './Icon.svelte'
+  import FlowDiagram from './FlowDiagram.svelte'
   import '../logs.css'
 
   let history = $state<RecentLog[]>([])
+  let diagramOpen = $state(false)
 
   const view = $derived(logs.view)
   const list = $derived(logs.scope === 'trace' ? (view?.traces ?? []) : logs.scope === 'span' ? (view?.spans ?? []) : (view?.flows ?? []))
@@ -219,15 +222,78 @@
                 {#if flow.status}<span class="pill {flow.status === '200' ? 'ok' : 'bad'}">status {flow.status}</span>{/if}
               </div>
             </div>
-            <span style="flex:1"></span>
-            <button class="text-btn" aria-pressed={logs.pane === 'details'} onclick={() => showPane('details')}>Details</button>
-            <button class="text-btn" aria-pressed={logs.pane === 'timeline'} onclick={() => showPane('timeline')}>Timeline</button>
+            <div class="flow-actions">
             <button class="text-btn" aria-pressed={logChat.open} onclick={() => openLogChat()}>Ask Cursor</button>
             <button class="text-btn" aria-pressed={solve.open} onclick={() => (solve.open = !solve.open)}>Solve</button>
             <button class="text-btn" aria-pressed={logs.compare === logs.selected} onclick={() => { markCompare() }}>{logs.compare === logs.selected ? 'Stop comparing' : 'Compare'}</button>
             <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
             <button class="text-btn" onclick={() => showRaw('raw')}>Raw log</button>
+            </div>
           </div>
+
+          <section class="card diagram">
+            <header>
+              <h2>Flow diagram</h2>
+              <span style="flex:1"></span>
+              <div class="segments" role="tablist">
+                <button role="tab" aria-pressed={logs.pane === 'graph'} onclick={() => showPane('graph')}>Graph</button>
+                <button role="tab" aria-pressed={logs.pane === 'timeline'} onclick={() => showPane('timeline')}>Timeline</button>
+                <button role="tab" aria-pressed={logs.pane === 'details'} onclick={() => showPane('details')}>Flow details</button>
+              </div>
+              <button class="icon" title="Expand the diagram" aria-label="Expand the diagram" onclick={() => (diagramOpen = true)}><Icon name="expand" /></button>
+            </header>
+            {#if logs.pane === 'graph'}
+              <FlowDiagram {flow} onpick={(call) => showRaw('body', '', call.messages?.find((m) => m.payload)?.payload?.id)} />
+            {:else if logs.pane === 'timeline'}
+              {@const start = flow.start ?? 0}
+              {@const span = Math.max(flow.duration ?? 0, 1)}
+              <div class="timeline">
+                {#each flow.integrations as call, i (i)}
+                  {@const first = call.messages[0]?.time ?? start}
+                  {@const offset = Math.max(0, first - start)}
+                  {@const width = Math.max(2, ((call.duration ?? 0) / span) * 100)}
+                  <div class="lane">
+                    <span class="who cut">{call.caller ?? '—'} → {call.service ?? '—'}</span>
+                    <span class="track"><span class="bar {failed(call) ? 'bad' : call.complete ? 'ok' : 'part'}" style="left: {Math.min(98, (offset / span) * 100)}%; width: {Math.min(100, width)}%" title="{took(call.duration)}"></span></span>
+                    <span class="num">{took(call.duration)}</span>
+                  </div>
+                {/each}
+              </div>
+            
+            {:else}
+              {#if logs.steps}
+                {#each logs.steps as step, i (i)}
+                  <details class="step" open={i === 0}>
+                    <summary><span class="dot {(step.issues?.length ?? 0) ? 'error' : 'success'}"></span><span class="service cut">{step.name || 'unknown class'}</span>{#if step.activity}<span class="pill warn">{step.activity}</span>{/if}<span class="soft cut">{step.methods?.join(', ') ?? ''}</span><span class="num">{step.input.length} in · {step.output.length} out{step.config.length ? ` · ${step.config.length} config` : ''}</span></summary>
+                    {#each ([['Input', step.input], ['Output', step.output], ['Config', step.config]] as [string, TraceValue[]][]) as [title, values] (title)}
+                      {#if values.length}
+                        <div class="group"><h3>{title}</h3>
+                          {#each values as value, k (k)}
+                            <div class="rowline"><span></span><span class="service cut">{value.name || value.label || title}</span><span class="soft cut mono">{value.raw.slice(0, 90)}</span><span class="num">{value.format ?? ''}</span><span class="pill mono">line {value.line}</span></div>
+                          {/each}
+                        </div>
+                      {/if}
+                    {/each}
+                    {#if step.issues?.length}<div class="group"><h3>Issues</h3>{#each step.issues as issue, k (k)}<div class="rowline"><span class="dot error"></span><span class="service cut">{issue.code ?? 'Exception'}</span><span class="soft cut">{issue.statusMessage ?? ''}</span><span class="num">{issue.status ?? ''}</span><span></span></div>{/each}</div>{/if}
+                  </details>
+                {:else}
+                  <p class="empty">No class was read for this request.</p>
+                {/each}
+              {:else}
+                <p class="empty">Reading the classes…</p>
+              {/if}
+            
+            {/if}
+          </section>
+
+          {#if diagramOpen}
+            <div class="expanded" role="dialog" aria-label="Flow diagram" onclick={(e) => { if (e.target === e.currentTarget) diagramOpen = false }}>
+              <section class="card">
+                <header><h2>Flow diagram</h2><span style="flex:1"></span><button class="text-btn" onclick={() => (diagramOpen = false)}>Close</button></header>
+                <FlowDiagram {flow} onpick={(call) => showRaw('body', '', call.messages?.find((m) => m.payload)?.payload?.id)} />
+              </section>
+            </div>
+          {/if}
 
           {#if logs.panel}
             <div class="viewer">
@@ -292,53 +358,6 @@
                 <div class="body"><button class="primary" onclick={() => solvePropose()} disabled={solve.busy}>{solve.busy ? 'Asking Cursor…' : 'Propose a fix'}</button></div>
               {/if}
               {#if solve.commit}<p class="done">Committed {solve.commit} on {solve.branch}. Not pushed.</p>{/if}
-            </section>
-          {/if}
-
-          {#if logs.pane === 'timeline'}
-            {@const start = flow.start ?? 0}
-            {@const span = Math.max(flow.duration ?? 0, 1)}
-            <section class="card">
-              <header><h2>Timeline</h2><span class="count">{took(flow.duration)} from the first record</span></header>
-              <div class="timeline">
-                {#each flow.integrations as call, i (i)}
-                  {@const first = call.messages[0]?.time ?? start}
-                  {@const offset = Math.max(0, first - start)}
-                  {@const width = Math.max(2, ((call.duration ?? 0) / span) * 100)}
-                  <div class="lane">
-                    <span class="who cut">{call.caller ?? '—'} → {call.service ?? '—'}</span>
-                    <span class="track"><span class="bar {failed(call) ? 'bad' : call.complete ? 'ok' : 'part'}" style="left: {Math.min(98, (offset / span) * 100)}%; width: {Math.min(100, width)}%" title="{took(call.duration)}"></span></span>
-                    <span class="num">{took(call.duration)}</span>
-                  </div>
-                {/each}
-              </div>
-            </section>
-          {/if}
-
-          {#if logs.pane === 'details'}
-            <section class="card">
-              <header><h2>Flow details</h2><span class="count">{logs.steps?.length ?? 0} steps</span></header>
-              {#if logs.steps}
-                {#each logs.steps as step, i (i)}
-                  <details class="step" open={i === 0}>
-                    <summary><span class="dot {(step.issues?.length ?? 0) ? 'error' : 'success'}"></span><span class="service cut">{step.name || 'unknown class'}</span>{#if step.activity}<span class="pill warn">{step.activity}</span>{/if}<span class="soft cut">{step.methods?.join(', ') ?? ''}</span><span class="num">{step.input.length} in · {step.output.length} out{step.config.length ? ` · ${step.config.length} config` : ''}</span></summary>
-                    {#each ([['Input', step.input], ['Output', step.output], ['Config', step.config]] as [string, TraceValue[]][]) as [title, values] (title)}
-                      {#if values.length}
-                        <div class="group"><h3>{title}</h3>
-                          {#each values as value, k (k)}
-                            <div class="rowline"><span></span><span class="service cut">{value.name || value.label || title}</span><span class="soft cut mono">{value.raw.slice(0, 90)}</span><span class="num">{value.format ?? ''}</span><span class="pill mono">line {value.line}</span></div>
-                          {/each}
-                        </div>
-                      {/if}
-                    {/each}
-                    {#if step.issues?.length}<div class="group"><h3>Issues</h3>{#each step.issues as issue, k (k)}<div class="rowline"><span class="dot error"></span><span class="service cut">{issue.code ?? 'Exception'}</span><span class="soft cut">{issue.statusMessage ?? ''}</span><span class="num">{issue.status ?? ''}</span><span></span></div>{/each}</div>{/if}
-                  </details>
-                {:else}
-                  <p class="empty">No class was read for this request.</p>
-                {/each}
-              {:else}
-                <p class="empty">Reading the classes…</p>
-              {/if}
             </section>
           {/if}
 

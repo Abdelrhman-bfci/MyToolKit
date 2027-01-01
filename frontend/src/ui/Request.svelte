@@ -140,9 +140,9 @@
 {/if}
 
 <style>
-  .top { padding: 10px 12px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
-  .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
-  section + section { border-left: 1px solid var(--line); }
+  .top { padding: 18px var(--pad); display: grid; gap: 10px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px var(--pad) 24px; background: var(--canvas); }
+  section { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 13px; box-shadow: var(--shadow); overflow: hidden; }
   h3 { font-size: 13px; margin: 12px 14px 0; }
   .note { margin: 0; padding: 10px 14px; white-space: pre-wrap; } .note.cut { white-space: nowrap; }
   .info { margin: 0 4px 0 6px; } .views select { padding: 2px 4px; }

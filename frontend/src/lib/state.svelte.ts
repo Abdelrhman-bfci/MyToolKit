@@ -45,7 +45,7 @@ export const logs = $state({
   view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0,
   query: '', state: 'all', sort: 'latest', dashboard: false, busy: false,
   compare: -1, valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
-  pane: 'events' as 'events' | 'details' | 'timeline', steps: null as TraceStep[] | null,
+  pane: 'graph' as 'graph' | 'events' | 'details' | 'timeline', steps: null as TraceStep[] | null,
   bookmarks: [] as string[], starred: false, page: 0,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
 })
@@ -89,10 +89,11 @@ export function toggleBookmark(scope: string, id: string) {
 export const isMarked = (scope: string, id: string) => logs.bookmarks.includes(markOf(scope, id))
 
 /** Switches the detail between events, the class steps and the timeline. */
-export function showPane(pane: 'events' | 'details' | 'timeline') {
-  logs.pane = logs.pane === pane ? 'events' : pane
+export function showPane(pane: 'graph' | 'events' | 'details' | 'timeline') {
+  logs.pane = logs.pane === pane && pane !== 'graph' ? 'events' : pane
   if (logs.pane === 'details') { logs.steps = null; loadSteps() }
 }
+export const showGraph = () => showPane('graph')
 export const showDetails = () => showPane('details')
 export const showTimeline = () => showPane('timeline')
 

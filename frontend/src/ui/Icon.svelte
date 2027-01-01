@@ -24,6 +24,16 @@
     ai: '<path d="M7 2.500 8.500 6.500 12.500 8 8.500 9.500 7 13.500 5.500 9.500 1.500 8 5.500 6.500zM13 2v3M11.500 3.500h3"/>',
     close: '<path d="m4 4 8 8M12 4l-8 8"/>',
     log: '<path d="M3 2.500h7l3 3V13.500H3z"/><path d="M10 2.500v3h3M5 8h6M5 10.500h4"/>',
+    monitor: '<rect x="2" y="3" width="12" height="8.500" rx="1.500"/><path d="M6 14h4M8 11.500V14"/>',
+    layers: '<path d="m8 2 6 3-6 3-6-3z"/><path d="m2 8 6 3 6-3M2 11l6 3 6-3"/>',
+    shield: '<path d="M8 2 3 4v4c0 3 2.400 5 5 6 2.600-1 5-3 5-6V4z"/><path d="m5.800 8 1.600 1.600 3-3"/>',
+    wallet: '<rect x="2" y="4" width="12" height="9" rx="1.600"/><path d="M2 6.500h12M10.500 9.500h.01"/>',
+    switch: '<path d="M2 5.500h9M8.500 3 11 5.500 8.500 8M14 10.500H5M7.500 8 5 10.500 7.500 13"/>',
+    server: '<rect x="2" y="3" width="12" height="4.500" rx="1.200"/><rect x="2" y="8.500" width="12" height="4.500" rx="1.200"/><path d="M4.500 5.200h.01M4.500 10.700h.01"/>',
+    check: '<circle cx="8" cy="8" r="5.800"/><path d="m5.500 8 1.800 1.800 3.200-3.600"/>',
+    alert: '<circle cx="8" cy="8" r="5.800"/><path d="M8 5v3.500M8 11h.01"/>',
+    half: '<circle cx="8" cy="8" r="5.800"/><path d="M8 2.200a5.800 5.800 0 0 1 0 11.600z" fill="currentColor"/>',
+    expand: '<path d="M6 2.500H2.500V6M10 2.500h3.500V6M6 13.500H2.500V10M10 13.500h3.500V10"/>',
   }
   export type IconName = keyof typeof PATHS
 </script>
