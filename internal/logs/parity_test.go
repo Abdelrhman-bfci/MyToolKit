@@ -12,10 +12,7 @@ import (
 // The golden file is what Flowline's own reader produces for the same log, so
 // this test holds the port to the reference behaviour.
 func TestMatchesFlowline(t *testing.T) {
-	text, err := os.ReadFile("testdata/gateway.log")
-	if err != nil {
-		t.Fatal(err)
-	}
+	text := readReferenceLog(t)
 	goldenBytes, err := os.ReadFile("testdata/golden.json")
 	if err != nil {
 		t.Fatal(err)

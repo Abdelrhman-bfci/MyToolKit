@@ -1,16 +1,12 @@
 package logs
 
 import (
-	"os"
 	"strings"
 	"testing"
 )
 
 func TestBuildClassTraceFollowsOneRequest(t *testing.T) {
-	text, err := os.ReadFile("testdata/gateway.log")
-	if err != nil {
-		t.Fatal(err)
-	}
+	text := readReferenceLog(t)
 	session := Analyze([]string{"gateway.log"}, []string{string(text)})
 	var payment *Flow
 	for _, flow := range session.Flows {
