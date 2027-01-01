@@ -12,6 +12,10 @@ export interface ExportDoc {
   text: string
   html: string
   name: string
+  /** The same document as JSON, for the PDF writer: title, subtitle, sections, footer. */
+  pdf: string
+  /** The file name the PDF save offers. */
+  pdfName: string
 }
 
 type Section =
@@ -120,7 +124,16 @@ ${parts.join('\n')}
 const slug = (value: string) => value.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'export'
 
 function pack(doc: Doc, name: string): ExportDoc {
-  return { title: doc.title, subtitle: doc.subtitle, text: text(doc), html: html(doc), name }
+  const footer = 'Exported from the log explorer on ' + new Date().toLocaleString() + '.'
+  return {
+    title: doc.title,
+    subtitle: doc.subtitle,
+    text: text(doc),
+    html: html(doc),
+    name,
+    pdf: JSON.stringify({ title: doc.title, subtitle: doc.subtitle, sections: doc.sections, footer }),
+    pdfName: name.replace(/\.html$/, '.pdf'),
+  }
 }
 
 /** One flow: what was called, what failed, and the bodies that show why. */

@@ -95,6 +95,7 @@ export interface TraceStep { name: string; activity?: string; thread?: string; s
 interface Api {
   Shown(page: { asked: number; answered: number; files: number; runs: number }): Promise<void>
   SaveBytes(name: string, b64: string): Promise<string>
+  SaveExportPDF(name: string, doc: string): Promise<string>
   OpenLogs(): Promise<LogsView | null>
   ReadLogs(files: string[]): Promise<LogsView>
   LogRaw(index: number, scope: string, source: string): Promise<string>

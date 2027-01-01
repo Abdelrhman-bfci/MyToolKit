@@ -6,6 +6,8 @@
 
   let { doc, onclose }: { doc: ExportDoc; onclose: () => void } = $props()
   let busy = $state(false)
+  // A page to attach, or a PDF to print and mail. Both carry the same document.
+  let asPDF = $state(false)
 
   const copy = async () => {
     const done = await copyText(doc.text)
@@ -14,9 +16,11 @@
   const save = async () => {
     busy = true
     try {
-      const path = await api.SaveBytes(doc.name, toBase64(doc.html))
+      const path = asPDF ? await api.SaveExportPDF(doc.pdfName, doc.pdf) : await api.SaveBytes(doc.name, toBase64(doc.html))
       say(path ? 'Saved ' + path : 'The file was not saved')
       if (path) onclose()
+    } catch (e: any) {
+      say(String(e?.message ?? e), true)
     } finally {
       busy = false
     }
@@ -35,15 +39,18 @@
     </header>
 
     <div class="drawer-body export-panel">
-      <p class="soft">Save one self-contained page to attach to a ticket, or copy the text straight into a ticket or a chat.</p>
+      <p class="soft">Save the export to attach to a ticket, or copy the text straight into a ticket or a chat.</p>
       <pre class="export-preview">{doc.text}</pre>
     </div>
 
     <footer class="export-foot">
-      <span class="soft cut">{doc.name}</span>
+      <span class="soft cut">{asPDF ? doc.pdfName : doc.name}</span>
       <span class="spacer"></span>
+      <button class="raw-toggle" role="switch" aria-checked={asPDF} title="Save a PDF instead of a page" onclick={() => (asPDF = !asPDF)}>
+        <span class="switch-track"></span>PDF
+      </button>
       <button class="text-btn" onclick={copy}><Icon name="Copy" />Copy text</button>
-      <button class="primary" disabled={busy} onclick={save}><Icon name="FileDown" />Save page</button>
+      <button class="primary" disabled={busy} onclick={save}><Icon name="FileDown" />{asPDF ? 'Save PDF' : 'Save page'}</button>
     </footer>
   </section>
 </div>
