@@ -31,6 +31,7 @@ type logsAt struct {
 	view    *LogsView
 	session *logs.Session
 	history *logs.History
+	alerts  *logs.AlertStore
 }
 
 // OpenLogs asks for log files and reads them.
@@ -247,6 +248,68 @@ func (a *App) LogSearchBodies(query, scope string) ([]logs.BodyMatch, error) {
 		return nil, errors.New("no logs are open")
 	}
 	return logs.SearchBodies(flowsFor(session, scope), session.Bodies, query), nil
+}
+
+// LogAlerts compares the open logs with the baseline stored for them. The first
+// time a log is opened there is nothing to compare, so the numbers it shows now
+// become its baseline.
+func (a *App) LogAlerts() (*logs.AlertReport, error) {
+	a.logs.mu.Lock()
+	session, view, store := a.logs.session, a.logs.view, a.logs.alerts
+	a.logs.mu.Unlock()
+	if session == nil || view == nil {
+		return nil, errors.New("no logs are open")
+	}
+	if store == nil {
+		return nil, errors.New("alerts are not set up")
+	}
+	totals := view.Metrics.Totals
+	base, ok := store.Baseline(session.Files)
+	if !ok {
+		base = logs.BaselineOf(session.Files, totals, session.Flows)
+		if err := store.SetBaseline(base); err != nil {
+			return nil, err
+		}
+		report := logs.CompareAlerts(base, logs.DefaultThresholds(base), session.Files, totals, session.Flows)
+		report.First = true
+		return &report, nil
+	}
+	returnPtr := logs.CompareAlerts(base, logs.DefaultThresholds(base), session.Files, totals, session.Flows)
+	return &returnPtr, nil
+}
+
+// LogAcceptBaseline stores what the open logs show now as the new baseline.
+func (a *App) LogAcceptBaseline() (*logs.AlertReport, error) {
+	a.logs.mu.Lock()
+	session, view, store := a.logs.session, a.logs.view, a.logs.alerts
+	a.logs.mu.Unlock()
+	if session == nil || view == nil {
+		return nil, errors.New("no logs are open")
+	}
+	if store == nil {
+		return nil, errors.New("alerts are not set up")
+	}
+	base := logs.BaselineOf(session.Files, view.Metrics.Totals, session.Flows)
+	if err := store.SetBaseline(base); err != nil {
+		return nil, err
+	}
+	report := logs.CompareAlerts(base, logs.DefaultThresholds(base), session.Files, view.Metrics.Totals, session.Flows)
+	report.First = true
+	return &report, nil
+}
+
+// LogResetAlerts forgets the stored baseline for the open logs.
+func (a *App) LogResetAlerts() error {
+	a.logs.mu.Lock()
+	session, store := a.logs.session, a.logs.alerts
+	a.logs.mu.Unlock()
+	if session == nil {
+		return errors.New("no logs are open")
+	}
+	if store == nil {
+		return errors.New("alerts are not set up")
+	}
+	return store.Clear(session.Files)
 }
 
 // flowsFor picks the flow list a scope reads.

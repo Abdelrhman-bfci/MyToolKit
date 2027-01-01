@@ -1,6 +1,6 @@
 import type { ToolId } from './tools'
 import type { ExportDoc } from './export'
-import type { BodyMatch } from './api'
+import type { AlertReport, BodyMatch } from './api'
 import { api, onAI, type Comparison, type Conn, type DbObject, type LogFlow, type LogsView, type Project, type Proposal, type SolveTree, type TraceStep } from './api'
 
 export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools' | 'logs'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
@@ -44,7 +44,7 @@ export function openTool(id?: ToolId) {
 
 /** The open log selection. It stays while another tab is shown. */
 export const logs = $state({
-  view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0, bodyMatches: [] as BodyMatch[], bodyQuery: '',
+  view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0, bodyMatches: [] as BodyMatch[], bodyQuery: '', alerts: null as AlertReport | null,
   query: '', state: 'all', sort: 'latest', dashboard: false, issues: false, busy: false,
   compare: -1, compareB: -1, compareOpen: false, picking: '' as '' | 'A' | 'B', changedOnly: false,
   valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
@@ -65,6 +65,7 @@ export async function openLogs() {
   logs.panel = ''
   logs.scope = 'thread'
   open('logs', '', '')
+  loadAlerts()
 }
 /** Reads a selection from the history again. */
 export async function openRecentLogs(id: string) {
@@ -76,6 +77,7 @@ export async function openRecentLogs(id: string) {
   logs.issues = false
   logs.panel = ''
   open('logs', '', '')
+  loadAlerts()
 }
 /** Opens the export drawer on a document that is ready to save or copy. */
 export function openExport(doc: ExportDoc | null) { logs.exporting = doc }
@@ -188,6 +190,29 @@ export async function swapCompare() {
   logs.compare = logs.compareB
   logs.compareB = a
   await loadComparison()
+}
+
+/** Compares the open logs with the baseline stored for them. */
+export async function loadAlerts() {
+  if (!logs.view) { logs.alerts = null; return }
+  const report = await attempt(() => api.LogAlerts())
+  logs.alerts = report ?? null
+}
+
+/** Makes what the logs show now the baseline alerts are judged against. */
+export async function acceptBaseline() {
+  const report = await attempt(() => api.LogAcceptBaseline())
+  if (!report) return
+  logs.alerts = report
+  say('Baseline saved. Alerts start from this log as it is now.')
+}
+
+/** Forgets the stored baseline, so the next open sets a new one. */
+export async function resetAlerts() {
+  const done = await attempt(() => api.LogResetAlerts())
+  if (done === undefined) return
+  await loadAlerts()
+  say('Baseline cleared.')
 }
 
 /** Searches inside every request and response body, not only the flow fields. */

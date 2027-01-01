@@ -74,6 +74,10 @@ export interface RecentLog { id: string; openedAt: number; files: string[] }
 export interface LogHistory { entries: RecentLog[]; restore: boolean }
 export interface CompareRow { a?: any; b?: any; i: number; j: number; change: string }
 export interface Comparison { calls: CompareRow[]; events: CompareRow[]; settings: CompareRow[]; issues: CompareRow[] }
+export interface AlertThresholds { average: number; p95: number; slowest: number; newCodes: boolean }
+export interface AlertBaseline { key: string; files: string[]; average: number; p95: number; slowest: number; flows: number; codes: string[]; updatedAt: number }
+export interface LogAlert { kind: string; message: string; was: number; now: number; code?: string }
+export interface AlertReport { key: string; files: string[]; baseline?: AlertBaseline; thresholds: AlertThresholds; alerts: LogAlert[]; first: boolean }
 export interface BodyMatch { index: number; id: string; code: string; where: string; payload: number; label?: string; line: number; snippet: string; count: number }
 export interface IssueHit { index: number; id: string; code: string; start?: number; line?: number }
 export interface IssueGroup {
@@ -98,6 +102,9 @@ interface Api {
   LogCompare(first: number, second: number, scope: string, valuesOnly: boolean): Promise<Comparison>
   LogIssues(scope: string): Promise<IssueReport>
   LogSearchBodies(query: string, scope: string): Promise<BodyMatch[]>
+  LogAlerts(): Promise<AlertReport>
+  LogAcceptBaseline(): Promise<AlertReport>
+  LogResetAlerts(): Promise<void>
   FormatLogXML(text: string): Promise<string>
   FormatXML(text: string): Promise<string>
   FormatJSON(text: string): Promise<string>

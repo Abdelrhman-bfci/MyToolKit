@@ -1,8 +1,8 @@
 <script lang="ts">
   import { flowDoc } from '../lib/export'
   import { api, type BodyMatch, type LogCall, type LogEvent, type LogFlow, type TraceValue } from '../lib/api'
-  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openExport, openHistory, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, openSolve, searchBodies, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
-  import { stateName, stateTone, took } from '../lib/logfmt'
+  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openExport, openHistory, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, acceptBaseline, openSolve, resetAlerts, searchBodies, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
+  import { dateTime, stateName, stateTone, took } from '../lib/logfmt'
   import Icon from './Icon.svelte'
   import LogChatDrawer from './LogChatDrawer.svelte'
   import SolveDrawer from './SolveDrawer.svelte'
@@ -122,6 +122,39 @@ import Issues from './Issues.svelte'
     {/if}
     <button class="primary" onclick={open}>Open logs</button>
   </header>
+
+  {#if view && logs.alerts && logs.alerts.alerts.length}
+    <div class="alert-bar" role="status">
+      <Icon name="TriangleAlert" size={16} />
+      <div class="alert-copy">
+        <strong>{logs.alerts.alerts.length === 1 ? 'One alert' : `${logs.alerts.alerts.length} alerts`} against the baseline of {logs.alerts.baseline ? dateTime(logs.alerts.baseline.updatedAt) : 'this log'}</strong>
+        <span class="alert-list">
+          {#each logs.alerts.alerts as alert, i (alert.kind + (alert.code ?? ''))}
+            {#if i}<span class="soft">·</span>{/if}
+            <span class="alert-item">
+              {#if alert.kind === 'status'}
+                Non-200 code <code>{alert.code}</code> is new
+              {:else}
+                {alert.kind === 'average' ? 'Average' : alert.kind === 'p95' ? 'P95' : 'Slowest'} {took(alert.now)} over the {took(alert.was)} baseline
+              {/if}
+            </span>
+          {/each}
+        </span>
+      </div>
+      <span class="alert-limits soft">Limits {took(logs.alerts.thresholds.average)} avg · {took(logs.alerts.thresholds.p95)} P95 · {took(logs.alerts.thresholds.slowest)} slowest</span>
+      <button class="text-btn" onclick={acceptBaseline} title="Make this log the new baseline">Set baseline to now</button>
+    </div>
+  {:else if view && logs.alerts?.first}
+    <div class="alert-bar calm" role="status">
+      <Icon name="CircleCheck" size={16} />
+      <div class="alert-copy">
+        <strong>Baseline saved from this log</strong>
+        <span class="alert-list">Average {took(logs.alerts.baseline?.average ?? 0)} · P95 {took(logs.alerts.baseline?.p95 ?? 0)} · slowest {took(logs.alerts.baseline?.slowest ?? 0)} · {logs.alerts.baseline?.codes.length ? `non-200 codes ${logs.alerts.baseline?.codes.join(', ')}` : 'no non-200 codes'}</span>
+      </div>
+      <span class="alert-limits soft">Next open is compared with it</span>
+      <button class="text-btn" onclick={resetAlerts} title="Forget the stored baseline">Clear baseline</button>
+    </div>
+  {/if}
 
   {#if !view}
     <div class="empty">

@@ -79,6 +79,7 @@ func NewApp() *App {
 	db, err := openDatabases(base)
 	a := &App{db: db, ai: newAssistant(base), cfgFile: filepath.Join(base, "config.json"), mocks: mock.NewManager(), sending: map[string]context.CancelFunc{}, loaded: make(chan struct{})}
 	a.logs.history = logs.NewHistory(base)
+	a.logs.alerts = logs.NewAlerts(base)
 	if err != nil {
 		a.problems = append(a.problems, err.Error())
 	}
