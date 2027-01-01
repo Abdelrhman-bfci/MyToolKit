@@ -242,7 +242,18 @@ export async function clearLogChat() {
 export const solve = $state({
   open: false, tree: null as SolveTree | null, chosen: [] as string[], busy: false,
   proposal: null as Proposal | null, branch: '', message: '', commit: '', error: '',
+  context: '', issue: '',
 })
+/** Opens the fix drawer for one issue, with the summary as the starting context. */
+export async function openSolve(issue: string) {
+  solve.open = true
+  solve.issue = issue
+  solve.error = ''
+  if (solve.context) return
+  const scope = logs.scope === 'thread' ? '' : logs.scope
+  const summary = await attempt(() => api.LogSummary(logs.selected, scope))
+  solve.context = summary ?? ''
+}
 /** Asks for the project folder and lists what a fix may read. */
 export async function solveChoose() {
   const tree = await attempt(() => api.SolveChoose())
@@ -270,7 +281,7 @@ export async function solvePropose() {
   solve.proposal = null
   try {
     const scope = logs.scope === 'thread' ? '' : logs.scope
-    const evidence = await api.LogSummary(logs.selected, scope)
+    const evidence = solve.context.trim() || (await api.LogSummary(logs.selected, scope))
     solve.proposal = await api.SolvePropose(solve.tree.dir, solve.chosen, evidence)
   } catch (e: any) {
     solve.error = String(e?.message ?? e)

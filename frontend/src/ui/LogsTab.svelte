@@ -1,9 +1,10 @@
 <script lang="ts">
   import { api, type LogCall, type LogEvent, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
-  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
+  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, openSolve, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
   import { stateName, stateTone, took } from '../lib/logfmt'
   import Icon from './Icon.svelte'
   import LogChatDrawer from './LogChatDrawer.svelte'
+  import SolveDrawer from './SolveDrawer.svelte'
   import FlowDiagram from './FlowDiagram.svelte'
   import Compare from './Compare.svelte'
   import CallDrawer from './CallDrawer.svelte'
@@ -308,45 +309,6 @@
           {/if}
 
 
-          {#if solve.open}
-            <section class="card solve">
-              <header><h2>Solve with Cursor</h2><span class="count">{solve.tree ? `${solve.chosen.length} of ${solve.tree.files.length} files` : 'no folder yet'}</span><span style="flex:1"></span><button class="text-btn" onclick={() => (solve.open = false)}>Close</button></header>
-              {#if !solve.tree}
-                <div class="body">
-                  <p class="soft">Choose the project folder the fix belongs to. Cursor reads only the files you approve here, and the change is committed on a new branch, never pushed.</p>
-                  <button class="primary" onclick={() => solveChoose()} disabled={solve.busy}>Choose folder</button>
-                </div>
-              {:else}
-                <div class="body">
-                  <p class="soft">{solve.tree.dir}{#if !solve.tree.repo} - not a git repository{/if}{#if solve.tree.cut} - showing the first {solve.tree.files.length} files{/if}</p>
-                  <div class="files">
-                    {#each solve.tree.files as file (file.path)}
-                      <label class="pick"><input type="checkbox" checked={solve.chosen.includes(file.path)} onchange={() => solveToggle(file.path)} /><span>{file.path}</span></label>
-                    {/each}
-                  </div>
-                  <div class="row"><button class="text-btn" onclick={() => solveAll(true)}>All</button><button class="text-btn" onclick={() => solveAll(false)}>None</button><button class="text-btn" onclick={() => solveChoose()}>Another folder</button></div>
-                </div>
-              {/if}
-              {#if solve.error}<p class="err">{solve.error}</p>{/if}
-              {#if solve.proposal}
-                <div class="diff">
-                  <p class="soft">{solve.proposal.files.length === 1 ? '1 file changed' : `${solve.proposal.files.length} files changed`}</p>
-                  {#each solve.proposal.files as file (file.newPath)}
-                    <p class="file">{file.newPath} <span class="soft">+{file.added} -{file.removed}</span></p>
-                  {/each}
-                  <pre>{solve.proposal.diff}</pre>
-                </div>
-                <div class="body">
-                  <label class="field">Branch<input type="text" bind:value={solve.branch} /></label>
-                  <label class="field">Commit message<input type="text" bind:value={solve.message} /></label>
-                  <button class="primary" onclick={() => solveApply()} disabled={solve.busy || !solve.branch || !solve.message}>Commit on {solve.branch}</button>
-                </div>
-              {:else if solve.tree && solve.chosen.length}
-                <div class="body"><button class="primary" onclick={() => solvePropose()} disabled={solve.busy}>{solve.busy ? 'Asking Cursor…' : 'Propose a fix'}</button></div>
-              {/if}
-              {#if solve.commit}<p class="done">Committed {solve.commit} on {solve.branch}. Not pushed.</p>{/if}
-            </section>
-          {/if}
 
           <section class="card records">
             <div class="tabs" role="tablist">
@@ -379,7 +341,7 @@
                     <span class="service cut">{issue.code ?? 'Exception'}</span>
                     <span class="soft cut">{issue.statusMessage ?? issue.site ?? issue.service ?? ''}{issue.request ? ` · ${issue.request}` : ''}</span>
                     <span>{#if issue.status ?? issue.http}<span class="status-code bad">{issue.status ?? issue.http}</span>{/if}</span>
-                    <span><button class="text-btn solve-issue" title="Solve with Cursor" onclick={() => (solve.open = true)}><Icon name="WandSparkles" size={15} />Solve with Cursor</button></span>
+                    <span><button class="text-btn solve-issue" title="Solve with Cursor" onclick={() => openSolve(issue.code ?? 'Exception')}><Icon name="WandSparkles" size={15} />Solve with Cursor</button></span>
                   </div>
                 {:else}
                   <p class="empty">Nothing was logged as an issue in this request.</p>
@@ -409,6 +371,9 @@
 
         {#if logs.compareOpen && flow}
           <Compare />
+        {/if}
+        {#if solve.open}
+          <SolveDrawer onclose={() => (solve.open = false)} />
         {/if}
         {#if logChat.open && flow}
           <LogChatDrawer {flow} onclose={() => (logChat.open = false)} />
