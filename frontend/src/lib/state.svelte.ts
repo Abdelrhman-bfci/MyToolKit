@@ -1,5 +1,5 @@
 import type { ToolId } from './tools'
-import { api, type Conn, type DbObject, type LogsView, type Project } from './api'
+import { api, type Comparison, type Conn, type DbObject, type LogsView, type Project } from './api'
 
 export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools' | 'logs'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
 export interface Dialog { kind: 'project' | 'import' | 'wsdl' | 'mock' | 'action' | 'tomock' | 'conn' | 'sqldev'; pid?: string; iid?: string; mid?: string; data?: any }
@@ -44,6 +44,7 @@ export function openTool(id?: ToolId) {
 export const logs = $state({
   view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0,
   query: '', state: 'all', sort: 'latest', dashboard: false, busy: false,
+  compare: -1, valuesOnly: true, comparison: null as Comparison | null,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
 })
 /** Opens log files and shows them in their own tab. */
@@ -67,6 +68,20 @@ export async function openRecentLogs(id: string) {
   logs.panel = ''
   open('logs', '', '')
 }
+/** Marks the selected flow as side A, or clears the comparison. */
+export function markCompare() {
+  logs.compare = logs.compare === logs.selected ? -1 : logs.selected
+  logs.comparison = null
+  if (logs.compare >= 0) loadComparison()
+}
+/** Reads the differences between the two sides. */
+export async function loadComparison() {
+  if (logs.compare < 0 || logs.compare === logs.selected) { logs.comparison = null; return }
+  const scope = logs.scope === 'thread' ? '' : logs.scope
+  const result = await attempt(() => api.LogCompare(logs.compare, logs.selected, scope, logs.valuesOnly))
+  logs.comparison = result ?? null
+}
+
 /** Shows the raw lines or the body of the selected flow. */
 export async function showRaw(which: 'raw' | 'body', source = '', id = -1) {
   if (!logs.view) return

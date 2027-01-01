@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { api, type LogCall, type LogFlow, type RecentLog } from '../lib/api'
-  import { attempt, logs, openLogs, openRecentLogs, showRaw, say } from '../lib/state.svelte'
+  import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog } from '../lib/api'
+  import { attempt, loadComparison, logs, markCompare, openLogs, openRecentLogs, showRaw, say } from '../lib/state.svelte'
   import '../logs.css'
 
   let history = $state<RecentLog[]>([])
@@ -52,8 +52,25 @@
     await openLogs()
     history = (await attempt(() => api.RecentLogs())) ?? []
   }
-  const pick = (i: number) => { logs.selected = i; logs.panel = '' }
+  const pick = (i: number) => { logs.selected = i; logs.panel = ''; if (logs.compare >= 0) loadComparison() }
   const failed = (call: LogCall) => call.status != null && call.status !== '' && call.status !== '200'
+  const sideA = $derived(logs.compare >= 0 ? list[logs.compare] : undefined)
+  const comparing = $derived(logs.compare >= 0 && logs.compare !== logs.selected)
+  type Group = [string, CompareRow[]]
+  const groups: Group[] = $derived([
+    ['Calls', logs.comparison?.calls ?? []],
+    ['Events', logs.comparison?.events ?? []],
+    ['Settings', logs.comparison?.settings ?? []],
+    ['Issues', logs.comparison?.issues ?? []],
+  ])
+  const changed = $derived(groups.reduce((n, [, rows]) => n + rows.filter((r) => r.change !== 'Same').length, 0))
+  const label = (kind: string, v: any) => {
+    if (!v) return ''
+    if (kind === 'Calls') return [v.caller, v.service, v.code, v.status, v.duration != null ? took(v.duration) : ''].filter(Boolean).join(' · ')
+    if (kind === 'Events') return [v.kind, v.code, v.status ? `status ${v.status}` : '', v.offset != null ? `+${took(v.offset)}` : ''].filter(Boolean).join(' · ')
+    if (kind === 'Settings') return [v.name, v.value].filter(Boolean).join(' = ')
+    return [v.code, v.status || v.http, v.service].filter(Boolean).join(' · ')
+  }
 
   $effect(() => { api.RecentLogs().then((l) => (history = l)).catch(() => (history = [])) })
 </script>
@@ -192,6 +209,7 @@
               </div>
             </div>
             <span style="flex:1"></span>
+            <button class="text-btn" aria-pressed={logs.compare === logs.selected} onclick={() => { markCompare() }}>{logs.compare === logs.selected ? 'Stop comparing' : 'Compare'}</button>
             <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
             <button class="text-btn" onclick={() => showRaw('raw')}>Raw log</button>
           </div>
@@ -201,6 +219,32 @@
               <header class="row"><h2>{logs.panel === 'raw' ? 'Original lines' : 'Body'}</h2><span style="flex:1"></span><button class="text-btn" onclick={() => (logs.panel = '')}>Close</button></header>
               <pre>{logs.panel === 'raw' ? logs.raw : logs.payload}</pre>
             </div>
+          {/if}
+
+          {#if comparing}
+            <section class="card">
+              <header><h2>A {sideA?.code ?? ''} → B {flow.code}</h2><span class="count">{changed} differences</span><span style="flex:1"></span><button class="text-btn" aria-pressed={logs.valuesOnly} title="Ignore measured timings" onclick={() => { logs.valuesOnly = !logs.valuesOnly; loadComparison() }}>Values only</button><button class="text-btn" onclick={() => markCompare()}>Clear</button></header>
+              {#if logs.comparison}
+                {#each groups as [title, rows] (title)}
+                  {#if rows.some((r) => r.change !== 'Same')}
+                    <div class="group"><h3>{title}</h3>
+                      {#each rows.filter((r) => r.change !== 'Same') as row, i (i)}
+                        <div class="rowline">
+                          <span class="dot {row.change === 'Changed' ? 'partial' : row.change === 'Only A' ? 'error' : 'success'}"></span>
+                          <span class="service cut">{label(title, row.a) || '—'}</span>
+                          <span class="soft cut">{row.b ? label(title, row.b) : ''}</span>
+                          <span class="num">{row.change}</span>
+                          <span></span>
+                        </div>
+                      {/each}
+                    </div>
+                  {/if}
+                {/each}
+                {#if changed === 0}<p class="empty">The two flows match in every value.</p>{/if}
+              {:else}
+                <p class="empty">Reading the differences…</p>
+              {/if}
+            </section>
           {/if}
 
           <section class="card">
@@ -276,6 +320,7 @@
   .trend .col { flex: 1; display: flex; align-items: flex-end; height: 100%; }
   .trend .col span { display: block; width: 100%; background: var(--fl-accent); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .8; }
   .trend .col:hover span { opacity: 1; }
+  .group h3 { font-size: 11.5px; font-weight: 640; letter-spacing: .04em; text-transform: uppercase; color: var(--fl-faint); padding: 8px 12px 4px; }
   .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .viewer header { padding: 8px 12px; border-bottom: 1px solid var(--fl-line); }
   .viewer header h2 { font-size: 12.5px; }

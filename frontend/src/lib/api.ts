@@ -70,6 +70,8 @@ export interface LogsView {
   notes: string[]
 }
 export interface RecentLog { id: string; openedAt: number; files: string[] }
+export interface CompareRow { a?: any; b?: any; i: number; j: number; change: string }
+export interface Comparison { calls: CompareRow[]; events: CompareRow[]; settings: CompareRow[]; issues: CompareRow[] }
 
 interface Api {
   Shown(page: { asked: number; answered: number; files: number; runs: number }): Promise<void>
@@ -78,6 +80,7 @@ interface Api {
   ReadLogs(files: string[]): Promise<LogsView>
   LogRaw(index: number, scope: string, source: string): Promise<string>
   LogPayload(id: number): Promise<string>
+  LogCompare(first: number, second: number, scope: string, valuesOnly: boolean): Promise<Comparison>
   RecentLogs(): Promise<RecentLog[]>
   OpenRecentLog(id: string): Promise<LogsView>
   RemoveRecentLog(id: string): Promise<void>
