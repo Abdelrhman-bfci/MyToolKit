@@ -1,0 +1,206 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"mytoolkit/internal/logs"
+)
+
+// LogsView is what the window shows for one selection of log files. Payloads
+// and raw lines stay here and reach the window only when it asks for them.
+type LogsView struct {
+	Files   []string     `json:"files"`
+	Flows   []*logs.Flow `json:"flows"`
+	Traces  []*logs.Flow `json:"traces"`
+	Spans   []*logs.Flow `json:"spans"`
+	Stats   logs.Stats   `json:"stats"`
+	Metrics logs.Metrics `json:"metrics"`
+	Notes   []string     `json:"notes"`
+}
+
+// logsAt is the open selection: the view for the window and the session that
+// holds the payloads and the original text.
+type logsAt struct {
+	mu      sync.Mutex
+	view    *LogsView
+	session *logs.Session
+	history *logs.History
+}
+
+// OpenLogs asks for log files and reads them.
+func (a *App) OpenLogs() (*LogsView, error) {
+	files, err := runtime.OpenMultipleFilesDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Open logs",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "Logs", Pattern: "*.log;*.txt;*.json;*.out"},
+			{DisplayName: "All files", Pattern: "*.*"},
+		},
+	})
+	if err != nil || len(files) == 0 {
+		return nil, err
+	}
+	return a.ReadLogs(files)
+}
+
+// ReadLogs reads the given files and keeps them as the open selection.
+func (a *App) ReadLogs(files []string) (*LogsView, error) {
+	texts := make([]string, 0, len(files))
+	names := make([]string, 0, len(files))
+	var notes []string
+	for _, file := range files {
+		info, err := os.Stat(file)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", filepath.Base(file), err)
+		}
+		if info.Size() > 512<<20 {
+			return nil, fmt.Errorf("%s is larger than 512 MB. Split it and open the part you need.", filepath.Base(file))
+		}
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", filepath.Base(file), err)
+		}
+		texts = append(texts, string(b))
+		names = append(names, filepath.Base(file))
+	}
+	session := logs.Analyze(names, texts)
+	view := &LogsView{
+		Files: session.Files, Flows: session.Flows, Traces: session.Traces, Spans: session.Spans,
+		Stats: session.Stats, Metrics: logs.RequestMetrics(session.Flows), Notes: notes,
+	}
+	if len(view.Flows) == 0 {
+		view.Notes = append(view.Notes, "No request was recognized in these files. The raw text is still readable.")
+	}
+	a.logs.mu.Lock()
+	a.logs.view, a.logs.session = view, session
+	a.logs.mu.Unlock()
+	if err := a.logs.history.Record(files); err != nil {
+		view.Notes = append(view.Notes, "The list of recent logs was not saved: "+err.Error())
+	}
+	return view, nil
+}
+
+// LogRaw returns the original text of one flow, read from the file again so a
+// changed file shows its current content.
+func (a *App) LogRaw(index int, scope string, source string) (string, error) {
+	a.logs.mu.Lock()
+	session := a.logs.session
+	a.logs.mu.Unlock()
+	if session == nil {
+		return "", errors.New("no logs are open")
+	}
+	flow := flowAt(session, index, scope)
+	if flow == nil {
+		return "", errors.New("that flow is no longer open")
+	}
+	var ranges []logs.Line
+	for _, r := range flow.LogRanges {
+		if r.Source == source {
+			ranges = r.Ranges
+			break
+		}
+	}
+	if len(ranges) == 0 {
+		return "", errors.New("no source lines were recorded for this flow")
+	}
+	log := session.Logs[source]
+	if log == nil {
+		return "", errors.New("that file is no longer open")
+	}
+	// Read the file as it is now, not as it was when it was indexed.
+	fresh, err := os.ReadFile(source)
+	if err != nil {
+		return session.ReadLines(source, ranges), nil
+	}
+	lines := splitText(string(fresh))
+	var b []byte
+	for _, r := range ranges {
+		for n := r.Line; n <= r.Last && n >= 1 && n <= len(lines); n++ {
+			b = append(b, lines[n-1]...)
+			b = append(b, '\n')
+		}
+	}
+	return string(b), nil
+}
+
+// LogPayload returns one body by the id its flow carries.
+func (a *App) LogPayload(id int) (string, error) {
+	a.logs.mu.Lock()
+	session := a.logs.session
+	a.logs.mu.Unlock()
+	if session == nil {
+		return "", errors.New("no logs are open")
+	}
+	if raw, ok := session.Payload(id); ok {
+		return raw, nil
+	}
+	return "", errors.New("that body is no longer open")
+}
+
+func flowAt(session *logs.Session, index int, scope string) *logs.Flow {
+	list := session.Flows
+	switch scope {
+	case "trace":
+		list = session.Traces
+	case "span":
+		list = session.Spans
+	}
+	if index < 0 || index >= len(list) {
+		return nil
+	}
+	return list[index]
+}
+
+// splitText gives the physical lines of a file, accepting mixed line endings.
+func splitText(text string) []string {
+	var lines []string
+	start := 0
+	for i := 0; i < len(text); i++ {
+		if text[i] == '\n' {
+			lines = append(lines, trimCR(text[start:i]))
+			start = i + 1
+		} else if text[i] == '\r' && (i+1 >= len(text) || text[i+1] != '\n') {
+			lines = append(lines, text[start:i])
+			start = i + 1
+		}
+	}
+	if start < len(text) {
+		lines = append(lines, trimCR(text[start:]))
+	}
+	return lines
+}
+
+func trimCR(s string) string {
+	if n := len(s); n > 0 && s[n-1] == '\r' {
+		return s[:n-1]
+	}
+	return s
+}
+
+// RecentLogs lists the selections opened before, newest first.
+func (a *App) RecentLogs() []logs.Recent { return a.logs.history.List() }
+
+// OpenRecentLog reads a selection from the history again.
+func (a *App) OpenRecentLog(id string) (*LogsView, error) {
+	files, ok := a.logs.history.Find(id)
+	if !ok {
+		return nil, errors.New("that entry is no longer in the history")
+	}
+	for _, file := range files {
+		if _, err := os.Stat(file); err != nil {
+			return nil, fmt.Errorf("%s has moved. Open the logs again to select it.", filepath.Base(file))
+		}
+	}
+	return a.ReadLogs(files)
+}
+
+// RemoveRecentLog forgets one selection. The files are left as they are.
+func (a *App) RemoveRecentLog(id string) error { return a.logs.history.Remove(id) }
+
+// ClearRecentLogs forgets every selection.
+func (a *App) ClearRecentLogs() error { return a.logs.history.Clear() }

@@ -233,7 +233,14 @@ func RequestMetrics(flows []*Flow) Metrics {
 	if len(rows) > 0 {
 		totals.Slowest = &rows[0]
 	}
-	return Metrics{Rows: rows, Trend: latencyTrend(records), Totals: totals}
+	trend := latencyTrend(records)
+	if rows == nil {
+		rows = []Row{}
+	}
+	if trend == nil {
+		trend = []Bucket{}
+	}
+	return Metrics{Rows: rows, Trend: trend, Totals: totals}
 }
 
 // FormatLatency writes a duration the way a person reads it.

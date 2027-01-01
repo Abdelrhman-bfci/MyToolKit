@@ -1,7 +1,7 @@
 import type { ToolId } from './tools'
-import { api, type Conn, type DbObject, type Project } from './api'
+import { api, type Conn, type DbObject, type LogsView, type Project } from './api'
 
-export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
+export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools' | 'logs'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
 export interface Dialog { kind: 'project' | 'import' | 'wsdl' | 'mock' | 'action' | 'tomock' | 'conn' | 'sqldev'; pid?: string; iid?: string; mid?: string; data?: any }
 
 export const app = $state({
@@ -38,6 +38,52 @@ export function openTool(id?: ToolId) {
   if (s.trim()) { tools.text = tools.picked = s; tools.from = app.active; if (id === 'list') tools.column = '' }
   else if (app.active !== 'tools') tools.from = ''
   open('tools', '', '')
+}
+
+/** The open log selection. It stays while another tab is shown. */
+export const logs = $state({
+  view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0,
+  query: '', state: 'all', sort: 'latest', dashboard: false, busy: false,
+  raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
+})
+/** Opens log files and shows them in their own tab. */
+export async function openLogs() {
+  const v = await attempt(() => api.OpenLogs())
+  if (!v) return
+  logs.view = v
+  logs.selected = 0
+  logs.dashboard = false
+  logs.panel = ''
+  logs.scope = 'thread'
+  open('logs', '', '')
+}
+/** Reads a selection from the history again. */
+export async function openRecentLogs(id: string) {
+  const v = await attempt(() => api.OpenRecentLog(id))
+  if (!v) return
+  logs.view = v
+  logs.selected = 0
+  logs.dashboard = false
+  logs.panel = ''
+  open('logs', '', '')
+}
+/** Shows the raw lines or the body of the selected flow. */
+export async function showRaw(which: 'raw' | 'body', source = '', id = -1) {
+  if (!logs.view) return
+  const list = logs.scope === 'trace' ? logs.view.traces : logs.scope === 'span' ? logs.view.spans : logs.view.flows
+  const flow = list[logs.selected]
+  if (!flow) return
+  if (which === 'raw') {
+    const text = await attempt(() => api.LogRaw(logs.selected, logs.scope === 'thread' ? '' : logs.scope, source || flow.logRanges?.[0]?.source || logs.view!.files[0]))
+    if (text === undefined) return
+    logs.raw = text
+    logs.panel = 'raw'
+    return
+  }
+  const body = await attempt(() => api.LogPayload(id))
+  if (body === undefined) return
+  logs.payload = body
+  logs.panel = 'body'
 }
 
 export const ask = (title: string, text: string, yes: string) => new Promise<boolean>((answer) => (app.question = { title, text, yes, answer }))
@@ -125,6 +171,7 @@ export async function refresh() {
 }
 const nameOf = (t: Tab) => {
   if (t.kind === 'tools') return 'Tools'
+  if (t.kind === 'logs') return 'Logs'
   if (t.kind === 'sql') { const n = t.id.split('#')[1], c = app.conns.find((c) => c.id === t.pid)?.name; return c && n !== '1' ? `${c} ${n}` : c }
   const p = app.projects.find((p) => p.id === t.pid)
   if (t.kind === 'obj') return t.obj?.name

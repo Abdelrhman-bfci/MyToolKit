@@ -31,30 +31,22 @@ type Session struct {
 // line endings, as a file written on Windows and read on a server can have.
 func splitLines(text string) ([]string, []int) {
 	var lines []string
-	offsets := []int{0}
+	var offsets []int
 	start := 0
 	for i := 0; i < len(text); i++ {
-		switch text[i] {
-		case '\n':
-			lines = append(lines, text[start:i])
-			start = i + 1
-			offsets = append(offsets, start)
-		case '\r':
-			if i+1 < len(text) && text[i+1] == '\n' {
-				continue
-			}
-			lines = append(lines, text[start:i])
-			start = i + 1
-			offsets = append(offsets, start)
+		if text[i] != '\n' && text[i] != '\r' {
+			continue
 		}
+		offsets = append(offsets, start)
+		lines = append(lines, text[start:i])
+		if text[i] == '\r' && i+1 < len(text) && text[i+1] == '\n' {
+			i++
+		}
+		start = i + 1
 	}
 	if start < len(text) {
+		offsets = append(offsets, start)
 		lines = append(lines, text[start:])
-	} else if len(offsets) > 0 && start == len(text) && len(lines) > 0 {
-		offsets = offsets[:len(offsets)-1]
-	}
-	if len(offsets) < len(lines) {
-		offsets = append(offsets, len(text))
 	}
 	return lines, offsets
 }
@@ -340,6 +332,30 @@ func Analyze(sources []string, texts []string) *Session {
 	assignLogRanges(session.Flows, session.Logs)
 	session.Bodies = indexBodies(session.Flows)
 	session.Traces, session.Spans = traceViews(session.Flows, session.Logs)
+	// An empty list is an empty list, never null: the window reads these as
+	// arrays and a missing one would stop the page.
+	if session.Flows == nil {
+		session.Flows = []*Flow{}
+	}
+	if session.Traces == nil {
+		session.Traces = []*Flow{}
+	}
+	if session.Spans == nil {
+		session.Spans = []*Flow{}
+	}
+	for _, list := range [][]*Flow{session.Flows, session.Traces, session.Spans} {
+		for _, flow := range list {
+			if flow.Events == nil {
+				flow.Events = []*Event{}
+			}
+			if flow.Issues == nil {
+				flow.Issues = []*Event{}
+			}
+			if flow.Integrations == nil {
+				flow.Integrations = []*Call{}
+			}
+		}
+	}
 	return session
 }
 

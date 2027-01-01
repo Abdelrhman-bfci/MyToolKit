@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { api } from './lib/api'
-  import { app, attempt, close, envOf, kept, newSheet, open, openTool, refresh, refreshConns, runners, savers, say, setTheme } from './lib/state.svelte'
+  import { app, attempt, close, envOf, kept, newSheet, open, openLogs, openTool, refresh, refreshConns, runners, savers, say, setTheme } from './lib/state.svelte'
   import Tree from './ui/Tree.svelte'
   import Request from './ui/Request.svelte'
   import MockTab from './ui/MockTab.svelte'
@@ -19,6 +19,7 @@
   import ToolsTab from './ui/ToolsTab.svelte'
   import Palette from './ui/Palette.svelte'
   import AiPanel from './ui/AiPanel.svelte'
+  import LogsTab from './ui/LogsTab.svelte'
   import { ai } from './lib/ai.svelte'
   setTheme(kept('theme', ''))
   onMount(() => {
@@ -32,7 +33,7 @@
   let system = $state(matchMedia('(prefers-color-scheme: dark)').matches)
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => (system = e.matches))
   const dark = $derived(app.theme ? app.theme === 'dark' : system)
-  const iconOf = (t: (typeof app.tabs)[0]) => t.kind === 'sql' ? 'pen' : t.kind === 'tools' ? 'tool' : t.kind === 'project' ? 'folder' : t.kind !== 'obj' ? 'api' : /TABLE|VIEW/.test(t.obj!.kind) ? 'table' : /PROC|FUNC|PACK|TRIG|TYPE/.test(t.obj!.kind) ? 'code' : 'list'
+  const iconOf = (t: (typeof app.tabs)[0]) => t.kind === 'logs' ? 'log' : t.kind === 'sql' ? 'pen' : t.kind === 'tools' ? 'tool' : t.kind === 'project' ? 'folder' : t.kind !== 'obj' ? 'api' : /TABLE|VIEW/.test(t.obj!.kind) ? 'table' : /PROC|FUNC|PACK|TRIG|TYPE/.test(t.obj!.kind) ? 'code' : 'list'
   $effect(() => { api.SetDirty(app.tabs.filter((t) => t.dirty).length) })
   async function keys(e: KeyboardEvent) {
     // F5 and Ctrl+R would reload the window and lose the open tabs.
@@ -69,7 +70,7 @@
         {#if conn}<button class="bare icon add" title="New sheet" aria-label="New sheet" onclick={() => newSheet(conn!.id)}><Icon name="plus" /></button>{/if}
       </div>
     {/if}
-    {#each app.tabs as t (t.key)}<div class="body pane" hidden={t.key !== app.active}>{#if t.kind === 'request'}<Request tab={t} />{:else if t.kind === 'sql'}<SqlTab tab={t} />{:else if t.kind === 'obj'}<ObjTab tab={t} />{:else if t.kind === 'tools'}<ToolsTab />{:else if t.kind === 'mock'}<MockTab tab={t} />{:else}<ProjectTab tab={t} />{/if}</div>{/each}
+    {#each app.tabs as t (t.key)}<div class="body pane" hidden={t.key !== app.active}>{#if t.kind === 'request'}<Request tab={t} />{:else if t.kind === 'sql'}<SqlTab tab={t} />{:else if t.kind === 'obj'}<ObjTab tab={t} />{:else if t.kind === 'logs'}<LogsTab />{:else if t.kind === 'tools'}<ToolsTab />{:else if t.kind === 'mock'}<MockTab tab={t} />{:else}<ProjectTab tab={t} />{/if}</div>{/each}
     {#if !app.ready}<div class="empty"><p>Opening your projects…</p></div>{/if}
     {#if app.ready && !app.tabs.length}
       <div class="empty">
@@ -78,7 +79,7 @@
         {:else}<h1>Bring in your SoapUI projects</h1><p>Your requests, mocks and Groovy scripts are copied. The SoapUI files stay as they are.</p><div class="row"><button class="main" onclick={() => (app.dialog = { kind: 'import' })}>Import from SoapUI</button><button onclick={() => (app.dialog = { kind: 'project' })}>Start an empty project</button></div>{/if}
       </div>
     {/if}
-    {#if conn || app.active === 'tools' ? false : app.side === 'soap' || app.active}<Traffic />{/if}
+    {#if conn || app.active === 'tools' || app.tabs.find((t) => t.key === app.active)?.kind === 'logs' ? false : app.side === 'soap' || app.active}<Traffic />{/if}
   </main>
   {#if ai.open}<AiPanel />{/if}
   <footer class="status">
@@ -86,6 +87,7 @@
     <span class="grow"></span>
     <button class="bare" onclick={() => (app.side = 'soap')}>{#if running.length}<span class="dot live"></span>{running.length} mock{running.length > 1 ? 's' : ''} running{:else}No mock is running{/if}</button>
     <button class="bare" title="Format, Base64, JWT, dates, lists and more. They are also in Ctrl+K" onclick={() => openTool()}><Icon name="tool" />Tools</button>
+    <button class="bare" title="Read a gateway log: one request, every service it called" onclick={() => openLogs()}><Icon name="log" />Logs</button>
     <button class="bare" title="Ctrl+I" aria-pressed={ai.open} onclick={() => (ai.open = !ai.open)}><Icon name="ai" />Ask AI</button>
     <button class="bare" title="Ctrl+K has a choice to follow Windows again" onclick={() => setTheme(dark ? 'light' : 'dark')}>{dark ? 'Light' : 'Dark'} colours</button>
   </footer>

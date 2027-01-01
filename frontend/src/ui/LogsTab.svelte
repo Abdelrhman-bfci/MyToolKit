@@ -1,0 +1,283 @@
+<script lang="ts">
+  import { api, type LogCall, type LogFlow, type RecentLog } from '../lib/api'
+  import { attempt, logs, openLogs, openRecentLogs, showRaw, say } from '../lib/state.svelte'
+  import '../logs.css'
+
+  let history = $state<RecentLog[]>([])
+
+  const view = $derived(logs.view)
+  const list = $derived(logs.scope === 'trace' ? (view?.traces ?? []) : logs.scope === 'span' ? (view?.spans ?? []) : (view?.flows ?? []))
+  const flow = $derived(list[logs.selected])
+  const grouping = $derived((view?.traces?.length ?? 0) > 0)
+
+  const text = (f: LogFlow) => [f.id, f.code, f.thread, f.status, f.entryCode, f.traceId, ...(f.integrations ?? []).map((c) => [c.service, c.clientUrl, c.request].join(' '))].filter(Boolean).join(' ').toLowerCase()
+  const shown = $derived.by(() => {
+    const words = logs.query.toLowerCase().split(/\s+/).filter(Boolean)
+    let rows = list.filter((f) => {
+      if (logs.state !== 'all' && f.state !== logs.state) return false
+      if (!words.length) return true
+      const t = text(f)
+      return words.every((w) => t.includes(w))
+    })
+    const by = (a: LogFlow, b: LogFlow) => (a.start ?? 0) - (b.start ?? 0)
+    if (logs.sort === 'latest') rows = rows.sort((a, b) => by(b, a))
+    else if (logs.sort === 'oldest') rows = rows.sort(by)
+    else if (logs.sort === 'slowest') rows = rows.sort((a, b) => (b.duration ?? -1) - (a.duration ?? -1))
+    else rows = rows.sort((a, b) => (a.duration ?? Number.MAX_SAFE_INTEGER) - (b.duration ?? Number.MAX_SAFE_INTEGER))
+    return rows
+  })
+
+  const clock = (ms?: number) => (ms == null ? '—' : new Date(ms).toLocaleTimeString('en-GB'))
+  const took = (ms?: number) => {
+    if (ms == null || ms < 0) return '—'
+    if (ms < 1000) return Math.round(ms) + ' ms'
+    if (ms < 10000) return (ms / 1000).toFixed(2) + ' s'
+    if (ms < 60000) return (ms / 1000).toFixed(1) + ' s'
+    const rounded = Math.round(ms / 1000), minutes = Math.floor(rounded / 60), seconds = rounded % 60
+    return seconds ? `${minutes} min ${seconds} s` : `${minutes} min`
+  }
+  const total = (ms?: number) => {
+    if (ms == null) return '—'
+    const rounded = Math.round(ms)
+    if (rounded < 1000) return rounded + ' ms'
+    const s = rounded / 1000
+    return (Number.isInteger(s) ? s : Number(s.toFixed(1))) + ' s'
+  }
+  const stateOf = (f: LogFlow) => (f.state === 'error' ? 'bad' : f.state === 'success' ? 'ok' : 'warn')
+  const stateName = (f: LogFlow) => (f.state === 'error' ? 'Failed' : f.state === 'success' ? 'Complete' : 'Partial')
+  const copy = async (text: string, what: string) => {
+    try { await navigator.clipboard.writeText(text); say(`${what} copied`) } catch { say('The clipboard refused the text', true) }
+  }
+  const open = async () => {
+    await openLogs()
+    history = (await attempt(() => api.RecentLogs())) ?? []
+  }
+  const pick = (i: number) => { logs.selected = i; logs.panel = '' }
+  const failed = (call: LogCall) => call.status != null && call.status !== '' && call.status !== '200'
+
+  $effect(() => { api.RecentLogs().then((l) => (history = l)).catch(() => (history = [])) })
+</script>
+
+<div class="fl">
+  <header class="bar">
+    <span class="brand"><span class="mark">F</span>Logs</span>
+    <span class="product">Log explorer</span>
+    {#if view}
+      <button class="text-btn" title={view.files.join('\n')}>{view.files.length === 1 ? view.files[0] : `${view.files.length} files`}</button>
+    {/if}
+    <span class="local">Local analysis</span>
+    <span style="flex:1"></span>
+    {#if view}
+      <button class="text-btn" aria-pressed={!logs.dashboard} onclick={() => (logs.dashboard = false)}>Flows</button>
+      <button class="text-btn" aria-pressed={logs.dashboard} onclick={() => (logs.dashboard = true)}>Dashboard</button>
+    {/if}
+    <details class="history">
+      <summary class="text-btn">History {history.length ? `(${history.length})` : ''}</summary>
+      <div class="menu">
+        {#if history.length}
+          {#each history as entry (entry.id)}
+            <div class="entry">
+              <button class="link" onclick={() => openRecentLogs(entry.id)}>{entry.files.map((f) => f.split(/[\\/]/).pop()).join(', ')}</button>
+              <span class="soft">{new Date(entry.openedAt).toLocaleString('en-GB')}</span>
+              <button class="x" title="Remove from history" onclick={async () => { await attempt(() => api.RemoveRecentLog(entry.id)); history = (await attempt(() => api.RecentLogs())) ?? [] }}>×</button>
+            </div>
+          {/each}
+          <button class="link clear" onclick={async () => { await attempt(() => api.ClearRecentLogs()); history = [] }}>Clear history</button>
+        {:else}
+          <p class="soft">No log was opened yet.</p>
+        {/if}
+      </div>
+    </details>
+    <button class="primary" onclick={open}>Open logs</button>
+  </header>
+
+  {#if !view}
+    <div class="empty">
+      <h1>Open a gateway log</h1>
+      <p>Flowline reads JBoss and MCC logs, follows one request through every service it called, and keeps the original lines. Nothing leaves this computer.</p>
+      <button class="primary" onclick={open}>Open logs</button>
+    </div>
+  {:else if logs.dashboard}
+    <div class="detail">
+      <div class="stats">
+        <div class="stat"><span class="label">Measured requests</span><strong>{view.metrics.totals.measured ?? 0}</strong><span class="sub">{view.metrics.totals.unmeasured ? `${view.metrics.totals.unmeasured} missing timings` : `${view.metrics.totals.groups ?? 0} request codes`}</span></div>
+        <div class="stat"><span class="label">Average</span><strong>{total(view.metrics.totals.average)}</strong><span class="sub">median {total(view.metrics.totals.median)}</span></div>
+        <div class="stat"><span class="label">P95</span><strong>{total(view.metrics.totals.p95)}</strong><span class="sub">peak {total(view.metrics.totals.peak)}</span></div>
+        <div class="stat"><span class="label">Non-200</span><strong>{view.metrics.totals.errors ?? 0}</strong><span class="sub">of {view.metrics.totals.known ?? 0} known statuses</span></div>
+      </div>
+      <section class="card">
+        <header><h2>Request breakdown</h2><span class="count">{view.metrics.rows.length} codes</span></header>
+        {#if view.metrics.rows.length}
+          <table>
+            <thead><tr><th>Code</th><th>Measured</th><th>Average</th><th>Median</th><th>P95</th><th>Peak</th><th>Non-200</th></tr></thead>
+            <tbody>
+              {#each view.metrics.rows as row (row.key)}
+                <tr><td><b>{row.label}</b></td><td>{row.samples}</td><td>{total(row.average)}</td><td>{total(row.median)}</td><td>{total(row.p95)}</td><td>{total(row.slowest)}</td><td class:bad={row.errors > 0}>{row.errors}</td></tr>
+              {/each}
+            </tbody>
+          </table>
+        {:else}
+          <p class="empty">No inbound request was measured in these files.</p>
+        {/if}
+      </section>
+      <section class="card">
+        <header><h2>Latency over time</h2><span class="count">{view.metrics.trend.length} intervals</span></header>
+        <div class="trend">
+          {#each view.metrics.trend as bucket, i (i)}
+            {@const peak = Math.max(...view.metrics.trend.map((b) => b.average ?? 0), 1)}
+            <div class="col" title="{clock(bucket.start)} · {bucket.samples} requests · {total(bucket.average)}"><span style="height: {Math.max(2, ((bucket.average ?? 0) / peak) * 100)}%"></span></div>
+          {/each}
+        </div>
+      </section>
+    </div>
+  {:else}
+    <div class="body">
+      <aside class="rail">
+        <div class="rail-head">
+          <div class="row">
+            <h2>Flows</h2><span class="count">{shown.length}{shown.length !== list.length ? ` of ${list.length}` : ''}</span>
+            <span style="flex:1"></span>
+            <select aria-label="Sort flows" bind:value={logs.sort}>
+              <option value="latest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="slowest">Longest duration</option>
+              <option value="fastest">Shortest duration</option>
+            </select>
+          </div>
+          {#if grouping}
+            <div class="segments" role="group" aria-label="Group logs by">
+              <button aria-pressed={logs.scope === 'thread'} onclick={() => { logs.scope = 'thread'; logs.selected = 0 }}>Thread</button>
+              <button aria-pressed={logs.scope === 'trace'} onclick={() => { logs.scope = 'trace'; logs.selected = 0 }}>Trace ID</button>
+              <button aria-pressed={logs.scope === 'span'} onclick={() => { logs.scope = 'span'; logs.selected = 0 }}>Span ID</button>
+            </div>
+          {/if}
+          <label class="search"><input type="search" placeholder="Search flows, UID, service…" aria-label="Search flows" bind:value={logs.query} /><kbd>/</kbd></label>
+          <div class="filters">
+            {#each [['all', 'All'], ['error', 'Failed'], ['partial', 'Partial'], ['success', 'Complete']] as [id, name] (id)}
+              <button aria-pressed={logs.state === id} onclick={() => (logs.state = id)}>{name}</button>
+            {/each}
+          </div>
+        </div>
+        <div class="list">
+          {#each shown as f, i (f.scope + f.id + i)}
+            <button class="flow" aria-current={list[logs.selected] === f} onclick={() => pick(list.indexOf(f))}>
+              <span class="dot {f.state}"></span>
+              <span style="min-width:0">
+                <span class="code cut">{f.code || f.id}</span>
+                <span class="meta"><span class="cut">{f.threads?.length ? `${f.threads.length} threads` : f.thread || '—'}</span>{#if f.entryCode}<span>·</span><span class="cut">{f.entryCode}</span>{/if}</span>
+              </span>
+              <span class="when">{took(f.duration)}<br />{clock(f.start)}</span>
+            </button>
+          {:else}
+            <p class="empty">{list.length ? 'No flow matches.' : 'No request was recognized in these files.'}</p>
+          {/each}
+        </div>
+      </aside>
+
+      <section class="detail">
+        {#if view.notes.length}
+          {#each view.notes as note (note)}<p class="note">{note}</p>{/each}
+        {/if}
+        {#if flow}
+          <div class="head">
+            <div class="title">
+              <h1>{flow.code || flow.id}</h1>
+              <div class="ids">
+                <span class="pill {stateOf(flow)}">{stateName(flow)}</span>
+                <span class="pill">{took(flow.duration)}</span>
+                <span class="pill mono" title="Flow id">{flow.id}</span>
+                {#if flow.thread}<span class="pill">thread {flow.thread}</span>{/if}
+                {#if flow.traceId}<span class="pill mono">trace {flow.traceId.slice(0, 12)}…</span>{/if}
+                {#if flow.status}<span class="pill {flow.status === '200' ? 'ok' : 'bad'}">status {flow.status}</span>{/if}
+              </div>
+            </div>
+            <span style="flex:1"></span>
+            <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
+            <button class="text-btn" onclick={() => showRaw('raw')}>Raw log</button>
+          </div>
+
+          {#if logs.panel}
+            <div class="viewer">
+              <header class="row"><h2>{logs.panel === 'raw' ? 'Original lines' : 'Body'}</h2><span style="flex:1"></span><button class="text-btn" onclick={() => (logs.panel = '')}>Close</button></header>
+              <pre>{logs.panel === 'raw' ? logs.raw : logs.payload}</pre>
+            </div>
+          {/if}
+
+          <section class="card">
+            <header><h2>Calls</h2><span class="count">{flow.integrations.length}</span></header>
+            <div class="rows">
+              {#each flow.integrations as call, i (i)}
+                <div class="rowline">
+                  <span class="dot {call.complete ? (failed(call) ? 'error' : 'success') : 'partial'}"></span>
+                  <span class="service cut">{call.caller ?? '—'} <span class="arrow">→</span> {call.service ?? '—'}</span>
+                  <span class="soft cut mono">{call.request ?? 'no request id'}</span>
+                  <span class="num">{took(call.duration)}</span>
+                  <span class="pill {call.status == null ? 'warn' : failed(call) ? 'bad' : 'ok'}">{call.status ?? 'no status'}</span>
+                </div>
+              {/each}
+            </div>
+          </section>
+
+          {#if flow.issues.length}
+            <section class="card">
+              <header><h2>Issues</h2><span class="count">{flow.issues.length}</span></header>
+              <div class="rows">
+                {#each flow.issues as issue, i (i)}
+                  <div class="rowline">
+                    <span class="dot error"></span>
+                    <span class="service cut">{issue.code ?? 'Exception'}</span>
+                    <span class="soft cut">{issue.statusMessage ?? issue.site ?? issue.service ?? ''}</span>
+                    <span class="num">{issue.status ?? issue.http ?? ''}</span>
+                    <span class="pill mono">{issue.request ?? issue.exceptionId ?? ''}</span>
+                  </div>
+                {/each}
+              </div>
+            </section>
+          {/if}
+
+          <section class="card">
+            <header><h2>Events</h2><span class="count">{flow.events.length}</span></header>
+            <div class="rows">
+              {#each flow.events as event, i (i)}
+                <div class="rowline">
+                  <span class="dot {event.kind === 'exception' ? 'error' : event.kind === 'response' ? 'success' : 'partial'}"></span>
+                  <span class="service cut">{event.kind}{event.code ? ` · ${event.code}` : ''}{event.name ? ` · ${event.name}` : ''}</span>
+                  <span class="soft cut mono">{event.request ?? event.thread ?? ''}{event.value ? ` = ${event.value}` : ''}</span>
+                  <span class="num">{event.time != null ? clock(event.time) : '—'}</span>
+                  {#if event.payload}<button class="text-btn" onclick={() => showRaw('body', '', event.payload!.id)}>{event.payload.format}</button>{:else}<span class="soft">{event.status ?? ''}</span>{/if}
+                </div>
+              {/each}
+            </div>
+          </section>
+        {:else}
+          <div class="empty"><h1>Pick a flow</h1><p>Choose a request on the left to see its calls, issues and original lines.</p></div>
+        {/if}
+      </section>
+    </div>
+  {/if}
+</div>
+
+<style>
+  select { border: 1px solid var(--fl-line); background: var(--fl-surface); color: inherit; border-radius: 7px; padding: 3px 6px; font: inherit; font-size: 12px; }
+  .history { position: relative; }
+  .history summary { list-style: none; padding: 5px 9px; border-radius: 7px; color: var(--fl-secondary); font-size: 13px; cursor: pointer; }
+  .history summary::-webkit-details-marker { display: none; }
+  .history[open] summary { background: var(--fl-hover); }
+  .menu { position: absolute; right: 0; top: 34px; z-index: 30; width: 340px; background: var(--fl-surface); border: 1px solid var(--fl-line); border-radius: 10px; box-shadow: 0 8px 28px rgb(10 20 40 / 18%); padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+  .entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 7px; }
+  .entry:hover { background: var(--fl-hover); }
+  .entry .link { color: var(--fl-ink); text-align: left; justify-content: flex-start; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entry .soft { color: var(--fl-faint); font-size: 11.5px; }
+  .entry .x { color: var(--fl-faint); padding: 0 4px; font-size: 15px; }
+  .entry .x:hover { color: var(--fl-red); }
+  .menu .clear { color: var(--fl-muted); font-size: 12px; padding: 6px; justify-content: flex-start; }
+  .menu p { padding: 8px; }
+  .trend { display: flex; align-items: flex-end; gap: 2px; height: 120px; padding: 12px; }
+  .trend .col { flex: 1; display: flex; align-items: flex-end; height: 100%; }
+  .trend .col span { display: block; width: 100%; background: var(--fl-accent); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .8; }
+  .trend .col:hover span { opacity: 1; }
+  .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .viewer header { padding: 8px 12px; border-bottom: 1px solid var(--fl-line); }
+  .viewer header h2 { font-size: 12.5px; }
+  .viewer .text-btn { color: var(--fl-muted); padding: 2px 8px; }
+</style>

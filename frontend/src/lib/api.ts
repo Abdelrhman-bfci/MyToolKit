@@ -40,9 +40,48 @@ export interface Past { time: string; conn: string; sql: string; ms: number; err
 
 export interface Question { chat: string; conn: string; text: string; sql: string; error: string; tables: string[] }
 
+export interface LogEvent {
+  kind: string; line?: number; time?: number; thread?: string; request?: string; async?: string; code?: string
+  caller?: string; service?: string; sender?: string; receiver?: string; status?: string; statusMessage?: string
+  clientUrl?: string; traceId?: string; spanId?: string; parentSpanId?: string; inferred?: boolean; causes?: string[]
+  site?: string; http?: string; exceptionId?: string; name?: string; value?: string; category?: string
+  component?: string; description?: string; endpoint?: string; direction?: string
+  payload?: { format: string; line: number; id: number; valueId: number; linked?: boolean }
+  refs?: { source: string; line: number }[]
+}
+export interface LogCall {
+  request?: string; messages: LogEvent[]; caller?: string; service?: string; receiver?: string
+  clientUrl?: string; status?: string; statusMessage?: string; complete: boolean; duration?: number
+}
+export interface LogFlow {
+  id: string; scope?: string; traceId?: string; spanIds?: string[]; entryCode?: string; threadOnly?: boolean
+  hasAsync: boolean; thread?: string; threads?: string[]; start?: number; duration?: number; code: string
+  status?: string; state: string; events: LogEvent[]; issues: LogEvent[]; integrations: LogCall[]
+  logRanges?: { source: string; ranges: { line: number; last: number }[] }[]
+}
+export interface LogRow {
+  key: string; label: string; calls: number; samples: number; average?: number; median?: number; p95?: number
+  slowest?: number; fastest?: number; known: number; errors: number
+}
+export interface LogsView {
+  files: string[]; flows: LogFlow[]; traces: LogFlow[]; spans: LogFlow[]
+  stats: { unlinked?: number; unlinkedConfig?: number }
+  metrics: { rows: LogRow[]; trend: { start: number; end: number; samples: number; average?: number }[]; totals: Record<string, any> }
+  notes: string[]
+}
+export interface RecentLog { id: string; openedAt: number; files: string[] }
+
 interface Api {
   Shown(page: { asked: number; answered: number; files: number; runs: number }): Promise<void>
   SaveBytes(name: string, b64: string): Promise<string>
+  OpenLogs(): Promise<LogsView | null>
+  ReadLogs(files: string[]): Promise<LogsView>
+  LogRaw(index: number, scope: string, source: string): Promise<string>
+  LogPayload(id: number): Promise<string>
+  RecentLogs(): Promise<RecentLog[]>
+  OpenRecentLog(id: string): Promise<LogsView>
+  RemoveRecentLog(id: string): Promise<void>
+  ClearRecentLogs(): Promise<void>
   AISettings(): Promise<{ hasKey: boolean; model: string }>
   SaveAISettings(key: string, model: string): Promise<void>
   ForgetAIKey(): Promise<void>

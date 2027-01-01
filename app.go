@@ -17,6 +17,7 @@ import (
 
 	"mytoolkit/internal/groovy"
 	"mytoolkit/internal/httpclient"
+	"mytoolkit/internal/logs"
 	"mytoolkit/internal/mock"
 	"mytoolkit/internal/project"
 	"mytoolkit/internal/soapui"
@@ -34,6 +35,7 @@ type App struct {
 	mocks   *mock.Manager
 	db      *databases
 	ai      *assistant
+	logs    logsAt
 
 	mu       sync.Mutex
 	projects []*project.Project
@@ -76,6 +78,7 @@ func NewApp() *App {
 	}
 	db, err := openDatabases(base)
 	a := &App{db: db, ai: newAssistant(base), cfgFile: filepath.Join(base, "config.json"), mocks: mock.NewManager(), sending: map[string]context.CancelFunc{}, loaded: make(chan struct{})}
+	a.logs.history = logs.NewHistory(base)
 	if err != nil {
 		a.problems = append(a.problems, err.Error())
 	}
