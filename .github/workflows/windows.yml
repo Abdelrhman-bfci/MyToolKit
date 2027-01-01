@@ -45,6 +45,13 @@ jobs:
           PARITY_SKIP: '1'
         run: npm run build
 
+      - name: Install the Wails CLI
+        shell: pwsh
+        run: |
+          $version = (go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)
+          "Using Wails $version"
+          go install "github.com/wailsapp/wails/v2/cmd/wails@$version"
+
       - name: Go tests
         env:
           # The git helper needs an identity to make its commits.
@@ -54,23 +61,26 @@ jobs:
           git config --global user.name "MyToolKit CI"
           go test ./...
 
+      # A plain go build produces Wails' stub, which opens a dialog instead of
+      # the app. Only wails build produces the real binary.
       - name: Build the Windows app
-        run: go build -trimpath -ldflags "-s -w -H windowsgui" -o MyToolKit.exe .
+        run: wails build -clean -s -platform windows/amd64 -o MyToolKit.exe
 
-      - name: Start the app on Windows
-        id: smoke
-        continue-on-error: true
+      - name: Check the app really starts
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath .\MyToolKit.exe -PassThru
-          Start-Sleep -Seconds 8
-          if ($p.HasExited) {
-            "The app exited after starting, code $($p.ExitCode)."
-            exit 1
+          $exe = ".\build\bin\MyToolKit.exe"
+          if (-not (Test-Path $exe)) { throw "No binary at $exe" }
+          $p = Start-Process -FilePath $exe -ArgumentList '-selftest' -PassThru
+          if (-not $p.WaitForExit(120000)) {
+            Stop-Process -Id $p.Id -Force
+            throw "The app never reached its first screen within 120 seconds."
           }
-          "The app was still running after 8 seconds (pid $($p.Id))."
-          Stop-Process -Id $p.Id -Force
-          "Stopped it again."
+          "Exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) {
+            throw "The app did not reach its first screen (exit code $($p.ExitCode)). A stub build exits 2 here."
+          }
+          "The app started, loaded its page and exited cleanly."
 
       - name: Publish the release
         uses: softprops/action-gh-release@v2
@@ -81,5 +91,5 @@ jobs:
             Windows build of MyToolKit from ${{ github.sha }}.
 
             Download MyToolKit.exe below and run it. It needs the WebView2 runtime, which ships with Windows 11 and current Windows 10.
-          files: MyToolKit.exe
+          files: build/bin/MyToolKit.exe
           fail_on_unmatched_files: true
