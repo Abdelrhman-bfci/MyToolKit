@@ -1,0 +1,6 @@
+<r xmlns:p='urn:p'>
+  <D>
+    <F>f</F>
+  </D><C1><!--c-->t</C1><C2>t<!--c-->u</C2><C3><![CDATA[a<b]]></C3><C4>a&amp;b</C4><C5>x<i>y</i>z</C5><C6>  </C6><C7>
+ v
+</C7><p:N xmlns='urn:d'>n<K>k</K></p:N><w v=''/></r>

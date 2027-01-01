@@ -1,0 +1,1 @@
+<s:Envelope xmlns:s='http://schemas.xmlsoap.org/soap/envelope/' xmlns:p='urn:p'><s:Body><p:process><arg0><A>1</A><B>x</B><B>y</B><E/><C> sp </C><N xmlns='urn:d'><Q>q</Q></N><p:Z t='5'>z</p:Z><D><F>f1</F><F>f2</F></D></arg0></p:process></s:Body></s:Envelope>

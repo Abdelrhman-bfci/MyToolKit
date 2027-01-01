@@ -1,0 +1,65 @@
+/* Light or dark follows Windows, unless one was chosen in the app. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f7f9fa, #1b2830); --board: light-dark(#e4eaed, #14202a); --raise: light-dark(#ffffff, #22323c); --line: light-dark(#c5d0d6, #3a4d58); --ink: light-dark(#14242e, #e3ebef); --soft: light-dark(#52656f, #9db0ba);
+  --act: light-dark(#2a4bc4, #8ba6ff); --on-act: light-dark(#ffffff, #10204f); --run: light-dark(#14804f, #4fcf93); --bad: light-dark(#b0281e, #ff8f84); --pick: light-dark(#d3dcf7, #2d4070); --warn: light-dark(#fff3d1, #4a3d17); --amber: light-dark(#8f5a00, #f0c060);
+  --tag: light-dark(#1f4fa8, #8fb8ff); --attr: light-dark(#7a4a00, #e6bb75); --str: light-dark(#14724a, #83d6a9); --num: light-dark(#9a2c6d, #f09ccb); --word: light-dark(#5a35a8, #c2a8ff);
+  --hover: color-mix(in srgb, var(--pick) 55%, transparent); --thin: color-mix(in srgb, var(--line) 55%, transparent);
+  --ui: 'Segoe UI Variable Text', 'Segoe UI', sans-serif; --code: 'Cascadia Mono', Consolas, monospace; --sign: Bahnschrift, 'Segoe UI', sans-serif;
+}
+:root[data-theme='light'] { color-scheme: light; } :root[data-theme='dark'] { color-scheme: dark; }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+html, body, #app { height: 100%; margin: 0; }
+body { font: 13px/1.45 var(--ui); color: var(--ink); background: var(--board); overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 1px solid var(--line); background: var(--raise); border-radius: 6px; padding: 5px 11px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+button:hover:not(:disabled) { border-color: var(--act); }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--act); border-color: var(--act); color: var(--on-act); font-weight: 600; }
+button.main:hover:not(:disabled) { filter: brightness(1.08); }
+button.bare { border-color: transparent; background: none; padding: 4px 8px; }
+button.bare:hover:not(:disabled) { background: var(--pick); border-color: transparent; }
+button.bare svg { color: var(--soft); }
+button.icon { padding: 6px; }
+button.link { border: 0; background: none; padding: 0; color: var(--act); } button.link:hover { text-decoration: underline; }
+button.danger { color: var(--bad); }
+input, select { border: 1px solid var(--line); background: var(--raise); border-radius: 6px; padding: 5px 8px; min-width: 0; }
+input::placeholder { color: var(--soft); }
+input[type='checkbox'] { accent-color: var(--act); margin: 0; }
+:focus-visible { outline: 2px solid var(--act); outline-offset: 1px; }
+kbd { font: 11px var(--code); opacity: .75; }
+.row { display: flex; align-items: center; gap: 8px; }
+.grow { flex: 1; min-width: 0; }
+.soft { color: var(--soft); }
+.bad { color: var(--bad); }
+.mono { font-family: var(--code); font-size: 12px; }
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; flex: none; }
+.bar { display: flex; align-items: center; gap: 4px; padding: 7px 10px; border-bottom: 1px solid var(--line); min-height: 46px; }
+.views { display: flex; gap: 2px; border-bottom: 1px solid var(--line); align-items: center; padding: 0 10px; min-height: 36px; }
+.views > button.v { border: 0; background: none; border-radius: 0; padding: 8px 9px 7px; border-bottom: 2px solid transparent; color: var(--soft); }
+.views > button.v:hover:not(:disabled) { color: var(--ink); }
+.views > button.v.on { color: var(--ink); border-bottom-color: var(--act); font-weight: 600; }
+.views > button.v .soft { font-weight: 400; }
+.views input[type='search'] { padding: 3px 8px; width: 170px; }
+.form { display: grid; grid-template-columns: 150px minmax(0, 420px); gap: 9px 12px; align-items: center; padding: 14px 16px; }
+.scroll { overflow: auto; min-height: 0; flex: 1; }
+.chip { font-size: 11.5px; font-weight: 600; color: var(--e); background: color-mix(in srgb, var(--e) 13%, transparent); border-radius: 4px; padding: 1px 7px; white-space: nowrap; }
+.e-blue { --e: var(--act); } .e-amber { --e: var(--amber); } .e-red { --e: var(--bad); } .e-green { --e: var(--run); }
+.open { background: var(--warn); border-radius: 6px; padding: 2px 3px 2px 10px; display: flex; align-items: center; gap: 4px; }
+
+/* Lists in the side panel */
+.side h3 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 12px 8px 3px 12px; display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.side h3 button { margin-left: auto; padding: 2px 6px; color: var(--ink); }
+.side h3.cutline { border-top: 1px solid var(--line); margin: 10px 0 0; padding: 7px 8px 2px 12px; }
+.it { position: relative; display: flex; align-items: center; margin: 0 6px; border-radius: 6px; min-height: 28px; }
+.it > .face { flex: 1; min-width: 0; justify-content: flex-start; gap: 9px; border: 0; background: none; padding: 4px 8px; text-align: left; border-radius: 6px; }
+.it > .face > svg { color: var(--soft); }
+.it > .face small { margin-left: auto; padding-left: 6px; color: var(--soft); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.it:hover, .it:focus-within { background: var(--hover); } .it.on { background: var(--pick); box-shadow: inset 3px 0 var(--act); } .it.on > .face { font-weight: 600; }
+.it > .acts { display: none; padding-right: 4px; } .it:hover > .acts, .it:focus-within > .acts { display: flex; } .it:hover > .face small, .it:focus-within > .face small { display: none; }
+.acts button { border: 0; background: none; color: var(--act); padding: 2px 6px; } .acts button:hover { background: var(--pick); }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px var(--soft); } .dot.live { background: var(--run); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.c-none { --tone: var(--line); } .c-green { --tone: #2e9e6b; } .c-amber { --tone: #d99a1c; } .c-red { --tone: #d2453a; } .c-blue { --tone: #3a6fe0; } .c-violet { --tone: #8a5bd6; }

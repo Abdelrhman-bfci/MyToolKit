@@ -1,0 +1,161 @@
+import type { ToolId } from './tools'
+import { api, type Conn, type DbObject, type Project } from './api'
+
+export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
+export interface Dialog { kind: 'project' | 'import' | 'wsdl' | 'mock' | 'action' | 'tomock' | 'conn' | 'sqldev'; pid?: string; iid?: string; mid?: string; data?: any }
+
+export const app = $state({
+  projects: [] as Project[], tabs: [] as Tab[], active: '', dialog: null as Dialog | null,
+  conns: [] as Conn[], side: 'soap' as 'soap' | 'db',
+  login: null as { cid: string; message: string; answer: (v: { password: string; remember: boolean } | null) => void } | null,
+  question: null as { title: string; text: string; yes: string; answer: (v: boolean) => void } | null,
+  finding: false, theme: '' as '' | 'light' | 'dark',
+  toast: null as { text: string; bad: boolean } | null, ready: false,
+})
+/** Small choices of the window, kept on this PC. */
+export function kept<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v) } catch { return d } }
+export const keep = (k: string, v: unknown) => localStorage.setItem(k, JSON.stringify(v))
+export function setTheme(t: '' | 'light' | 'dark') { app.theme = t; keep('theme', t); if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme }
+export interface Saved { name: string; sql: string }
+export const saved = () => kept<Saved[]>('saved', [])
+/** The colour of a connection says which environment it is. */
+export const ENVS: Record<string, string> = { blue: 'Local', amber: 'Test', red: 'Production' }
+export const envOf = (c?: Conn) => ENVS[c?.color ?? ''] ?? ''
+/** Object lists that were read already, by connection. The search over everything uses them. */
+export const lists = new Map<string, DbObject[]>()
+/** Save functions of the open tabs, by tab key. */
+export const savers = new Map<string, () => Promise<void>>()
+/** Run functions of the SQL sheets, and what they ask before closing with open changes. */
+export const runners = new Map<string, { run: (whole: boolean) => unknown; end: (commit: boolean) => unknown; put: (sql: string, go: boolean) => boolean; current?: () => Promise<string>; selected?: () => string; replace?: (old: string, text: string) => boolean }>()
+export const closers = new Map<string, () => Promise<boolean>>()
+
+/** What is in the small tools. It is kept until the program closes, and never written to disk. */
+export const tools = $state({ id: 'format' as ToolId, text: '', other: '', small: false, back: false, safe: false, plus: true, column: '', quotes: true, once: true, zone: 'Africa/Cairo', tidy: true, spaces: false, from: '', picked: '' })
+/** Opens the tools, with the text that is selected in the open sheet. */
+export function openTool(id?: ToolId) {
+  const s = runners.get(app.active)?.selected?.() ?? ''
+  if (id) tools.id = id
+  if (s.trim()) { tools.text = tools.picked = s; tools.from = app.active; if (id === 'list') tools.column = '' }
+  else if (app.active !== 'tools') tools.from = ''
+  open('tools', '', '')
+}
+
+export const ask = (title: string, text: string, yes: string) => new Promise<boolean>((answer) => (app.question = { title, text, yes, answer }))
+export async function refreshConns() {
+  const l = await attempt(() => api.Connections())
+  if (l) app.conns = l
+  for (const t of app.tabs) if (t.kind === 'sql') t.title = nameOf(t) ?? t.title
+}
+/** Logs in for a sheet or for the object browser. Asks for the password when it is needed. */
+export async function login(key: string, cid: string): Promise<boolean> {
+  let r = await api.OpenSheet(key, cid, '', false)
+  while (r.needPassword) {
+    while (app.login) await new Promise((f) => setTimeout(f, 100)) // one question at a time
+    const again = await api.OpenSheet(key, cid, '', false) // perhaps answered meanwhile for another sheet
+    if (!again.needPassword) return true
+    const a = await new Promise<{ password: string; remember: boolean } | null>((answer) => (app.login = { cid, message: again.message, answer }))
+    app.login = null
+    if (!a) return false
+    r = await api.OpenSheet(key, cid, a.password, a.remember)
+  }
+  return true
+}
+/** Runs a call of the object browser, and connects first when needed. */
+export async function browse<T>(cid: string, f: (key: string) => Promise<T>): Promise<T | undefined> {
+  const key = 'browse:' + cid
+  for (let k = 0; ; k++) {
+    if (!(await login(key, cid))) return undefined
+    try { return await f(key) } catch (e: any) { if (k || !/connection (was lost|is closed)|not connected/.test(String(e?.message ?? e))) throw e } // once more after a lost connection
+  }
+}
+export function openObject(cid: string, o: DbObject, find = '', view = '') {
+  const id = [cid, o.owner, o.kind, o.name].join('|')
+  if (!app.tabs.some((t) => t.key === 'obj' + id)) app.tabs.push({ key: 'obj' + id, kind: 'obj', pid: cid, id, title: o.name, dirty: false, obj: o, find, view })
+  else Object.assign(app.tabs.find((t) => t.key === 'obj' + id)!, { find, view })
+  app.active = 'obj' + id
+}
+/** Puts SQL in the last used sheet of a connection, or opens one, and may run it. */
+export async function toSheet(cid: string, sql: string, go: boolean) {
+  const t = app.tabs.find((t) => t.key === app.active && t.kind === 'sql' && t.pid === cid) ?? app.tabs.find((t) => t.kind === 'sql' && t.pid === cid)
+  if (t) app.active = t.key; else open('sql', cid, cid + '#1')
+  const key = app.active
+  for (let k = 0; k < 200; k++) { if (runners.get(key)?.put(sql, go)) return; await new Promise((f) => setTimeout(f, 30)) }
+  say('The sheet is busy. Stop its query or open a new sheet.', true)
+}
+/** Names that need quotes keep them. */
+export const ident = (n: string) => (/^[A-Z][A-Z0-9_$#]*$/.test(n) ? n.toLowerCase() : '"' + n + '"')
+// One save after another for each sheet, and opening waits for the last one, so
+// a sheet that is closed and opened again never shows older text.
+const writes = new Map<string, Promise<void>>()
+export function saveSheet(cid: string, n: number, text: string): Promise<void> {
+  const k = cid + '#' + n
+  const p = (writes.get(k) ?? Promise.resolve()).catch(() => {}).then(() => api.SaveSheet(cid, n, text))
+  writes.set(k, p)
+  return p
+}
+export async function readSheet(cid: string, n: number) {
+  await writes.get(cid + '#' + n)?.catch(() => {})
+  return api.GetSheet(cid, n)
+}
+/** Opens the first sheet of a connection that is not open yet. */
+export function newSheet(cid: string) {
+  for (let n = 1; n < 100; n++) if (!app.tabs.some((t) => t.key === 'sql' + cid + '#' + n)) { open('sql', cid, cid + '#' + n); return }
+}
+
+let timer = 0
+export function say(text: string, bad = false) {
+  app.toast = { text, bad }
+  clearTimeout(timer)
+  timer = window.setTimeout(() => (app.toast = null), bad ? 9000 : 2500)
+}
+/** Runs an action and shows its error. Gives undefined when it failed. */
+export async function attempt<T>(f: () => Promise<T>): Promise<T | undefined> {
+  try { return await f() } catch (e: any) { say(String(e?.message ?? e), true) }
+}
+export async function refresh() {
+  const s = await attempt(() => api.State())
+  if (!s) return
+  app.projects = s.projects
+  for (const t of app.tabs) {
+    const n = nameOf(t)
+    if (n) t.title = n
+  }
+  if (!app.ready && s.problems.length) say(s.problems.join('\n'), true)
+  app.ready = true
+}
+const nameOf = (t: Tab) => {
+  if (t.kind === 'tools') return 'Tools'
+  if (t.kind === 'sql') { const n = t.id.split('#')[1], c = app.conns.find((c) => c.id === t.pid)?.name; return c && n !== '1' ? `${c} ${n}` : c }
+  const p = app.projects.find((p) => p.id === t.pid)
+  if (t.kind === 'obj') return t.obj?.name
+  if (t.kind === 'project') return p?.name
+  if (t.kind === 'mock') return p?.mocks.find((m) => m.id === t.id)?.name
+  return p?.interfaces.flatMap((i) => i.requests).find((r) => r.id === t.id)?.name
+}
+export function open(kind: Tab['kind'], pid: string, id: string, goto?: Tab['goto']) {
+  const key = kind + id
+  let t = app.tabs.find((t) => t.key === key)
+  if (!t) {
+    app.tabs.push({ key, kind, pid, id, title: '', dirty: false })
+    t = app.tabs[app.tabs.length - 1]
+    t.title = nameOf(t) ?? ''
+  }
+  if (goto) t.goto = goto
+  app.active = key
+}
+export async function close(key: string, force = false) {
+  let i = app.tabs.findIndex((t) => t.key === key)
+  if (i < 0) return
+  const own = closers.get(key)
+  if (!force && app.tabs[i].dirty && own) { if (!(await own())) return }
+  else if (!force && app.tabs[i].dirty && !(await attempt(() => api.Confirm('Unsaved changes', `Close "${app.tabs[i].title}" and lose its changes?`)))) return
+  i = app.tabs.findIndex((t) => t.key === key) // others may have closed meanwhile
+  if (i < 0) return
+  const gone = app.tabs[i]
+  app.tabs.splice(i, 1)
+  savers.delete(key)
+  const cid = gone.pid
+  if ((gone.kind === 'sql' || gone.kind === 'obj') && !app.tabs.some((t) => t.pid === cid)) api.CloseSheet('browse:' + cid)
+  if (app.active === key) app.active = app.tabs[Math.min(i, app.tabs.length - 1)]?.key ?? ''
+}
+export const closeProjectTabs = (pid: string) => { for (const t of app.tabs.filter((t) => t.pid === pid)) close(t.key, true) }
