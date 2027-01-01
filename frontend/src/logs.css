@@ -122,7 +122,9 @@
 .fl .diagram .segments { margin-right: 4px; }
 .fl .expanded { position: fixed; inset: 0; background: #10183252; display: grid; place-items: center; z-index: 40; padding: 4vh 4vw; }
 .fl .expanded .card { width: min(1400px, 94vw); max-height: 88vh; display: flex; flex-direction: column; }
-.fl .expanded :global(.canvas) { max-height: 72vh; }
+.fl .expanded .canvas { max-height: 75vh; min-height: min(65vh, 550px); display: grid; align-items: center; }
+.fl .expanded .graph { row-gap: 40px; }
+.fl .expanded .destinations { gap: 34px; }
 .fl .viewer { background: var(--fl-code-bg); border: 1px solid var(--fl-line); border-radius: 13px; max-height: 46vh; overflow: auto; }
 .fl .viewer pre { margin: 0; padding: 12px; font: 12px/1.6 var(--fl-mono); white-space: pre; color: var(--fl-secondary); }
 .fl .kinds { display: flex; gap: 6px; flex-wrap: wrap; }

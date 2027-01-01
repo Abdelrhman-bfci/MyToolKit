@@ -1,0 +1,110 @@
+[12/17/26 14:32:08:000 GMT+02:00] default task-31  com.acme.gateway.http.PaymentServlet FINE
+Message received by Gateway:
+Request Message Business Info: Msg Code: PaymentAddRq, Request UID: rq-7001, Async UID: as-7001
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>PaymentAddRq</MsgCode><RqUID>rq-7001</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>MOBILE</Sender><Receiver>GW_POS</Receiver></Header><PaymentAddRq><channel>MOBILE</channel><currency>EGP</currency><amount>250</amount><account>1234</account></PaymentAddRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:006 GMT+02:00] default task-31  com.acme.gateway.payment.PaymentService FINE
+pay() start: channel MOBILE, amount 250 EGP, account 1234
+[12/17/26 14:32:08:010 GMT+02:00] default task-31  com.acme.gateway.fraud.FraudClient FINE
+Message sent to Fraud:
+Request Message Business Info: Msg Code: FraudCheckRq, Request UID: rq-7002, Async UID: as-7001
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>FraudCheckRq</MsgCode><RqUID>rq-7002</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>GW_POS</Sender><Receiver>Fraud</Receiver></Header><FraudCheckRq><channel>MOBILE</channel><amount>250</amount><device>d-88</device></FraudCheckRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:090 GMT+02:00] default task-31  com.acme.gateway.fraud.FraudClient FINE
+Message sent by Fraud:
+Response Message Business Info: Msg Code: FraudCheckRs, Request UID: rq-7002, Async UID: as-7001, Status code: 200, Success
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>FraudCheckRs</MsgCode><RqUID>rq-7002</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>Fraud</Sender><Receiver>GW_POS</Receiver></Header><FraudCheckRs><score>12</score><decision>ALLOW</decision></FraudCheckRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:095 GMT+02:00] default task-31  com.acme.gateway.limits.LimitClient FINE
+Message sent to Limits:
+Request Message Business Info: Msg Code: LimitCheckRq, Request UID: rq-7003, Async UID: as-7001
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>LimitCheckRq</MsgCode><RqUID>rq-7003</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>GW_POS</Sender><Receiver>Limits</Receiver></Header><LimitCheckRq><account>1234</account><amount>250</amount></LimitCheckRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:130 GMT+02:00] default task-31  com.acme.gateway.limits.LimitClient FINE
+Message sent by Limits:
+Response Message Business Info: Msg Code: LimitCheckRs, Request UID: rq-7003, Async UID: as-7001, Status code: 200, Success
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>LimitCheckRs</MsgCode><RqUID>rq-7003</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>Limits</Sender><Receiver>GW_POS</Receiver></Header><LimitCheckRs><available>8420</available></LimitCheckRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:135 GMT+02:00] default task-31  com.acme.gateway.wallet.WalletClient FINE
+Message sent to Wallet:
+Request Message Business Info: Msg Code: DebitAddRq, Request UID: rq-7004, Async UID: as-7001
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>DebitAddRq</MsgCode><RqUID>rq-7004</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>GW_POS</Sender><Receiver>Wallet</Receiver></Header><DebitAddRq><account>1234</account><amount>250</amount></DebitAddRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:300 GMT+02:00] default task-31  com.acme.gateway.wallet.WalletClient FINE
+Message sent by Wallet:
+Response Message Business Info: Msg Code: DebitAddRs, Request UID: rq-7004, Async UID: as-7001, Status code: 200, Success
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>DebitAddRs</MsgCode><RqUID>rq-7004</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>Wallet</Sender><Receiver>GW_POS</Receiver></Header><DebitAddRs><balance>8170</balance><hold>h-551</hold></DebitAddRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:305 GMT+02:00] default task-31  com.acme.gateway.card.SwitchClient FINE
+Message sent to Switch:
+Request Message Business Info: Msg Code: AuthRq, Request UID: rq-7005, Async UID: as-7001
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>AuthRq</MsgCode><RqUID>rq-7005</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>GW_POS</Sender><Receiver>Switch</Receiver></Header><AuthRq><pan>512345******8821</pan><amount>250</amount></AuthRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:560 GMT+02:00] default task-31  com.acme.gateway.card.SwitchClient SEVERE
+java.util.concurrent.TimeoutException: no answer from the issuer after 200 ms
+	at com.acme.gateway.card.SwitchClient.authorize(SwitchClient.java:214)
+	at com.acme.gateway.payment.PaymentService.authorize(PaymentService.java:212)
+	at com.acme.gateway.payment.PaymentService.pay(PaymentService.java:118)
+	at com.acme.gateway.http.PaymentServlet.doPost(PaymentServlet.java:64)
+[12/17/26 14:32:08:575 GMT+02:00] default task-31  com.acme.gateway.card.SwitchClient FINE
+Message sent by Switch:
+Response Message Business Info: Msg Code: AuthRs, Request UID: rq-7005, Async UID: as-7001, Status code: 500, Issuer timeout
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>AuthRs</MsgCode><RqUID>rq-7005</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>Switch</Sender><Receiver>GW_POS</Receiver></Header><AuthRs><code>91</code><text>Issuer timeout</text></AuthRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:600 GMT+02:00] default task-31  com.acme.gateway.notify.NotifyClient FINE
+Message sent to Notification:
+Request Message Business Info: Msg Code: NotifyRq, Request UID: rq-7006, Async UID: as-7001
+{"header":{"MsgCode":"NotifyRq","RqUID":"rq-7006","AsyncRqUID":"as-7001"},"NotifyRq":{"channel":"SMS","template":"PAYMENT_FAILED","msisdn":"+201*****831"}}
+[12/17/26 14:32:08:640 GMT+02:00] default task-31  com.acme.gateway.notify.NotifyClient FINE
+Message sent by Notification:
+Response Message Business Info: Msg Code: NotifyRs, Request UID: rq-7006, Async UID: as-7001, Status code: 200, Success
+{"header":{"MsgCode":"NotifyRs","RqUID":"rq-7006"},"NotifyRs":{"queued":true,"id":"nt-3321"}}
+[12/17/26 14:32:08:700 GMT+02:00] default task-31  com.acme.gateway.http.PaymentServlet FINE
+Message sent by Gateway:
+Response Message Business Info: Msg Code: PaymentAddRs, Request UID: rq-7001, Async UID: as-7001, Status code: 500, Service unavailable
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>PaymentAddRs</MsgCode><RqUID>rq-7001</RqUID><AsyncRqUID>as-7001</AsyncRqUID><Sender>GW_POS</Sender><Receiver>MOBILE</Receiver></Header><PaymentAddRs><code>91</code><text>Issuer timeout</text></PaymentAddRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:32:08:702 GMT+02:00] default task-31  com.acme.gateway.config.Timeouts CONFIG
+configuration CONN_TIMEOUT: 30000, READ_TIMEOUT: 45000, SWITCH_TIMEOUT: 200
+[12/17/26 14:33:08:000 GMT+02:00] default task-32  com.acme.gateway.http.PaymentServlet FINE
+Message received by Gateway:
+Request Message Business Info: Msg Code: PaymentAddRq, Request UID: rq-7101, Async UID: as-7002
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>PaymentAddRq</MsgCode><RqUID>rq-7101</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>MOBILE</Sender><Receiver>GW_POS</Receiver></Header><PaymentAddRq><channel>MOBILE</channel><currency>EGP</currency><amount>250</amount><account>1234</account></PaymentAddRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:006 GMT+02:00] default task-32  com.acme.gateway.payment.PaymentService FINE
+pay() start: channel MOBILE, amount 250 EGP, account 1234
+[12/17/26 14:33:08:010 GMT+02:00] default task-32  com.acme.gateway.fraud.FraudClient FINE
+Message sent to Fraud:
+Request Message Business Info: Msg Code: FraudCheckRq, Request UID: rq-7102, Async UID: as-7002
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>FraudCheckRq</MsgCode><RqUID>rq-7102</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>GW_POS</Sender><Receiver>Fraud</Receiver></Header><FraudCheckRq><channel>MOBILE</channel><amount>250</amount><device>d-88</device></FraudCheckRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:090 GMT+02:00] default task-32  com.acme.gateway.fraud.FraudClient FINE
+Message sent by Fraud:
+Response Message Business Info: Msg Code: FraudCheckRs, Request UID: rq-7102, Async UID: as-7002, Status code: 200, Success
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>FraudCheckRs</MsgCode><RqUID>rq-7102</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>Fraud</Sender><Receiver>GW_POS</Receiver></Header><FraudCheckRs><score>12</score><decision>ALLOW</decision></FraudCheckRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:095 GMT+02:00] default task-32  com.acme.gateway.limits.LimitClient FINE
+Message sent to Limits:
+Request Message Business Info: Msg Code: LimitCheckRq, Request UID: rq-7103, Async UID: as-7002
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>LimitCheckRq</MsgCode><RqUID>rq-7103</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>GW_POS</Sender><Receiver>Limits</Receiver></Header><LimitCheckRq><account>1234</account><amount>250</amount></LimitCheckRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:130 GMT+02:00] default task-32  com.acme.gateway.limits.LimitClient FINE
+Message sent by Limits:
+Response Message Business Info: Msg Code: LimitCheckRs, Request UID: rq-7103, Async UID: as-7002, Status code: 200, Success
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>LimitCheckRs</MsgCode><RqUID>rq-7103</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>Limits</Sender><Receiver>GW_POS</Receiver></Header><LimitCheckRs><available>8420</available></LimitCheckRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:135 GMT+02:00] default task-32  com.acme.gateway.wallet.WalletClient FINE
+Message sent to Wallet:
+Request Message Business Info: Msg Code: DebitAddRq, Request UID: rq-7104, Async UID: as-7002
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>DebitAddRq</MsgCode><RqUID>rq-7104</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>GW_POS</Sender><Receiver>Wallet</Receiver></Header><DebitAddRq><account>1234</account><amount>250</amount></DebitAddRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:300 GMT+02:00] default task-32  com.acme.gateway.wallet.WalletClient FINE
+Message sent by Wallet:
+Response Message Business Info: Msg Code: DebitAddRs, Request UID: rq-7104, Async UID: as-7002, Status code: 200, Success
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>DebitAddRs</MsgCode><RqUID>rq-7104</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>Wallet</Sender><Receiver>GW_POS</Receiver></Header><DebitAddRs><balance>8170</balance><hold>h-551</hold></DebitAddRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:305 GMT+02:00] default task-32  com.acme.gateway.card.SwitchClient FINE
+Message sent to Switch:
+Request Message Business Info: Msg Code: AuthRq, Request UID: rq-7105, Async UID: as-7002
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>AuthRq</MsgCode><RqUID>rq-7105</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>GW_POS</Sender><Receiver>Switch</Receiver></Header><AuthRq><pan>512345******8821</pan><amount>250</amount></AuthRq></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:575 GMT+02:00] default task-32  com.acme.gateway.card.SwitchClient FINE
+Message sent by Switch:
+Response Message Business Info: Msg Code: AuthRs, Request UID: rq-7105, Async UID: as-7002, Status code: 200, Approved
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>AuthRs</MsgCode><RqUID>rq-7105</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>Switch</Sender><Receiver>GW_POS</Receiver></Header><AuthRs><code>00</code><text>Approved</text></AuthRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:600 GMT+02:00] default task-32  com.acme.gateway.notify.NotifyClient FINE
+Message sent to Notification:
+Request Message Business Info: Msg Code: NotifyRq, Request UID: rq-7106, Async UID: as-7002
+{"header":{"MsgCode":"NotifyRq","RqUID":"rq-7106","AsyncRqUID":"as-7002"},"NotifyRq":{"channel":"SMS","template":"PAYMENT_DONE","msisdn":"+201*****831"}}
+[12/17/26 14:33:08:640 GMT+02:00] default task-32  com.acme.gateway.notify.NotifyClient FINE
+Message sent by Notification:
+Response Message Business Info: Msg Code: NotifyRs, Request UID: rq-7106, Async UID: as-7002, Status code: 200, Success
+{"header":{"MsgCode":"NotifyRs","RqUID":"rq-7106"},"NotifyRs":{"queued":true,"id":"nt-3322"}}
+[12/17/26 14:33:08:700 GMT+02:00] default task-32  com.acme.gateway.http.PaymentServlet FINE
+Message sent by Gateway:
+Response Message Business Info: Msg Code: PaymentAddRs, Request UID: rq-7101, Async UID: as-7002, Status code: 200, Success
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Request><Header><MsgCode>PaymentAddRs</MsgCode><RqUID>rq-7101</RqUID><AsyncRqUID>as-7002</AsyncRqUID><Sender>GW_POS</Sender><Receiver>MOBILE</Receiver></Header><PaymentAddRs><code>00</code><text>Approved</text></PaymentAddRs></Request></soap:Body></soap:Envelope>
+[12/17/26 14:33:08:702 GMT+02:00] default task-32  com.acme.gateway.config.Timeouts CONFIG
+configuration CONN_TIMEOUT: 30000, READ_TIMEOUT: 45000, SWITCH_TIMEOUT: 400
