@@ -1,5 +1,5 @@
 import type { ToolId } from './tools'
-import { api, type Comparison, type Conn, type DbObject, type LogsView, type Project, type TraceStep } from './api'
+import { api, onAI, type Comparison, type Conn, type DbObject, type LogsView, type Project, type TraceStep } from './api'
 
 export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools' | 'logs'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
 export interface Dialog { kind: 'project' | 'import' | 'wsdl' | 'mock' | 'action' | 'tomock' | 'conn' | 'sqldev'; pid?: string; iid?: string; mid?: string; data?: any }
@@ -150,6 +150,53 @@ export async function showRaw(which: 'raw' | 'body', source = '', id = -1) {
   logs.payload = body
   logs.panel = 'body'
   logs.formatted = false
+}
+
+/** The question about the open flow. Nothing is kept after the app closes. */
+export const logChat = $state({
+  open: false, text: '', summary: '', busy: false, asked: false,
+  turns: [] as { q: string; a: string }[],
+})
+/** The chat id of a flow: a conversation per request, for this session. */
+export const logChatId = () => 'log:' + logs.scope + ':' + (logs.view ? (logs.scope === 'trace' ? logs.view.traces : logs.scope === 'span' ? logs.view.spans : logs.view.flows)[logs.selected]?.id ?? '' : '')
+/** Opens the question panel and reads the summary the window will send. */
+export async function openLogChat() {
+  logChat.open = !logChat.open
+  if (!logChat.open || logChat.asked) return
+  const scope = logs.scope === 'thread' ? '' : logs.scope
+  const summary = await attempt(() => api.LogSummary(logs.selected, scope))
+  if (summary === undefined) return
+  logChat.summary = summary
+  logChat.asked = true
+}
+/** Sends the question, and the answer is filled in as it is written. */
+export async function askLog() {
+  const text = logChat.text.trim()
+  if (!text || logChat.busy) return
+  const id = logChatId()
+  const turn = { q: text, a: '' }
+  logChat.turns = [...logChat.turns, turn]
+  logChat.text = ''
+  logChat.busy = true
+  const stop = onAI((e) => { if (e.chat === id) turn.a = e.text })
+  try {
+    const answer = await api.AskLog(id, text, logChat.summary)
+    turn.a = answer.text
+    if (answer.stopped) turn.a += '\n\n[stopped]'
+  } catch (e: any) {
+    turn.a = String(e?.message ?? e)
+  } finally {
+    stop()
+    logChat.busy = false
+  }
+}
+/** Stops the answer being written. */
+export async function stopLogChat() { await attempt(() => api.StopAI(logChatId())) }
+/** Forgets the conversation with Cursor and clears the panel. */
+export async function clearLogChat() {
+  await attempt(() => api.CloseAIChat(logChatId()))
+  logChat.turns = []
+  logChat.text = ''
 }
 
 export const ask = (title: string, text: string, yes: string) => new Promise<boolean>((answer) => (app.question = { title, text, yes, answer }))

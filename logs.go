@@ -143,6 +143,28 @@ func (a *App) LogCompare(first, second int, scope string, valuesOnly bool) (*log
 	return logs.CompareFlows(left, right, valuesOnly), nil
 }
 
+// LogSummary describes one flow for a question. It carries no identifiers,
+// values or file names, and the window shows it before anything is sent.
+func (a *App) LogSummary(index int, scope string) (string, error) {
+	a.logs.mu.Lock()
+	session := a.logs.session
+	a.logs.mu.Unlock()
+	if session == nil {
+		return "", errors.New("no logs are open")
+	}
+	flow := flowAt(session, index, scope)
+	if flow == nil {
+		return "", errors.New("that flow is no longer open")
+	}
+	return logs.FlowSummary(flow), nil
+}
+
+// AskLog asks Cursor about one flow. The answer is written as it arrives, the
+// same way the SQL assistant writes, and nothing is kept after the app closes.
+func (a *App) AskLog(chat, text, summary string) (*Answer, error) {
+	return a.AskAI(Question{Chat: chat, Text: text, Summary: summary, Kind: "log"})
+}
+
 // LogSteps follows the classes that handled one request, in the order the log
 // recorded them, with the values each one carried.
 func (a *App) LogSteps(index int, scope, source string) ([]logs.TraceStep, error) {

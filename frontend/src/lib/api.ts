@@ -87,6 +87,8 @@ interface Api {
   FormatXML(text: string): Promise<string>
   FormatJSON(text: string): Promise<string>
   LogSteps(index: number, scope: string, source: string): Promise<TraceStep[]>
+  LogSummary(index: number, scope: string): Promise<string>
+  AskLog(chat: string, text: string, summary: string): Promise<{ text: string; sent: string; firstMs: number; ms: number; stopped: boolean }>
   RecentLogs(): Promise<RecentLog[]>
   OpenRecentLog(id: string): Promise<LogsView>
   RemoveRecentLog(id: string): Promise<void>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
-  import { attempt, formatBody, formatRaw, isMarked, loadComparison, loadSteps, logs, markCompare, openLogs, openRecentLogs, showPane, showRaw, say, toggleBookmark } from '../lib/state.svelte'
+  import { askLog, attempt, clearLogChat, formatBody, formatRaw, isMarked, loadComparison, loadSteps, logChat, logs, markCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, stopLogChat, toggleBookmark } from '../lib/state.svelte'
   import '../logs.css'
 
   let history = $state<RecentLog[]>([])
@@ -222,6 +222,7 @@
             <span style="flex:1"></span>
             <button class="text-btn" aria-pressed={logs.pane === 'details'} onclick={() => showPane('details')}>Details</button>
             <button class="text-btn" aria-pressed={logs.pane === 'timeline'} onclick={() => showPane('timeline')}>Timeline</button>
+            <button class="text-btn" aria-pressed={logChat.open} onclick={() => openLogChat()}>Ask Cursor</button>
             <button class="text-btn" aria-pressed={logs.compare === logs.selected} onclick={() => { markCompare() }}>{logs.compare === logs.selected ? 'Stop comparing' : 'Compare'}</button>
             <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
             <button class="text-btn" onclick={() => showRaw('raw')}>Raw log</button>
@@ -232,6 +233,25 @@
               <header class="row"><h2>{logs.panel === 'raw' ? 'Original lines' : 'Body'}</h2><span style="flex:1"></span><button class="text-btn" aria-pressed={logs.formatted} onclick={() => (logs.panel === 'raw' ? formatRaw() : formatBody())}>{logs.formatted ? 'Raw' : 'Format'}</button><button class="text-btn" onclick={() => copy(logs.panel === 'raw' ? logs.raw : logs.payload, logs.panel === 'raw' ? 'Log' : 'Body')}>Copy</button><button class="text-btn" onclick={() => (logs.panel = '')}>Close</button></header>
               <pre>{logs.panel === 'raw' ? logs.raw : logs.payload}</pre>
             </div>
+          {/if}
+
+          {#if logChat.open}
+            <section class="card chat">
+              <header><h2>Ask Cursor</h2><span class="count">{logChat.turns.length} turns</span><span style="flex:1"></span><button class="text-btn" onclick={() => clearLogChat()}>New chat</button><button class="text-btn" onclick={() => (logChat.open = false)}>Close</button></header>
+              <details class="summary"><summary>Review context</summary><textarea bind:value={logChat.summary} rows="8" aria-label="The summary that is sent"></textarea><p class="soft">Codes, states, timings, issue types and setting names only. No ids, values, file names or payloads.</p></details>
+              <div class="turns">
+                {#each logChat.turns as turn, i (i)}
+                  <p class="q">{turn.q}</p>
+                  <p class="a">{turn.a || (logChat.busy ? '…' : '')}</p>
+                {:else}
+                  <p class="soft">Ask about this request: why it failed, what the settings mean, what to check next.</p>
+                {/each}
+              </div>
+              <div class="compose">
+                <textarea bind:value={logChat.text} rows="2" placeholder="Ask about this request" aria-label="Your question" onkeydown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) askLog() }}></textarea>
+                {#if logChat.busy}<button class="text-btn" onclick={() => stopLogChat()}>Stop</button>{:else}<button class="primary" onclick={() => askLog()}>Send</button>{/if}
+              </div>
+            </section>
           {/if}
 
           {#if logs.pane === 'timeline'}
@@ -380,6 +400,14 @@
   .trend .col { flex: 1; display: flex; align-items: flex-end; height: 100%; }
   .trend .col span { display: block; width: 100%; background: var(--fl-accent); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .8; }
   .trend .col:hover span { opacity: 1; }
+  .chat .summary { padding: 8px 12px; border-bottom: 1px solid var(--fl-divider); }
+  .chat .summary summary { cursor: pointer; color: var(--fl-muted); font-size: 12.5px; }
+  .chat textarea { width: 100%; border: 1px solid var(--fl-line); border-radius: 8px; padding: 7px 9px; font: inherit; color: inherit; background: var(--fl-surface); resize: vertical; margin-top: 6px; }
+  .chat .turns { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
+  .chat .q { font-weight: 600; }
+  .chat .a { color: var(--fl-secondary); white-space: pre-wrap; }
+  .chat .compose { display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px 12px; }
+  .chat .compose textarea { flex: 1; margin: 0; }
   .flowrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: 9px; }
   .flowrow:hover { background: var(--fl-hover); }
   .flowrow.on { background: var(--fl-selected); box-shadow: inset 2px 0 var(--fl-accent); }

@@ -372,6 +372,10 @@ func eventValues(e CompareEvent) string {
 	return b.String()
 }
 
+// FlowSummary describes one flow for a question: codes, states, timings,
+// issue types and setting names, never identifiers, values or file names.
+func FlowSummary(f *Flow) string { return describeFlow(f, "") }
+
 // CompareContext is the summary a question about two flows carries: codes,
 // states, timings and setting names, never file names, identifiers or values.
 func CompareContext(a, b *Flow) string {
