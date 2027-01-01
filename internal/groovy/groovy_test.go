@@ -52,6 +52,14 @@ func javaType(v any) string {
 // These are answers that SoapUI 5.10.1 gave for the same expressions. A line
 // that is not supported here must fail; it may never give another answer.
 func TestSameAsSoapUI(t *testing.T) {
+	// The cases were recorded on a machine set to Cairo time, and dates in the
+	// fixture are written with that zone. Pin it so the test says the same
+	// thing on a runner in UTC.
+	if cairo, err := time.LoadLocation("Africa/Cairo"); err == nil {
+		was := time.Local
+		time.Local = cairo
+		t.Cleanup(func() { time.Local = was })
+	}
 	// Accepted differences: we fail, or work where SoapUI reports an error.
 	unsupported := map[string]bool{"1.5f": true, "'%05d'.formatted(5)": true, "1.25.round(1)": true, "(int)'5'": true, "holder.xml": true}
 	extra := map[string]bool{"Math.max(1,2.5)": true}

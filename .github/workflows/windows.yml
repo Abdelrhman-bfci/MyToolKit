@@ -47,9 +47,8 @@ jobs:
 
       - name: Go tests
         env:
-          # The Groovy cases are compared against a log written on a machine in
-          # Cairo, and the git helper needs an identity to make its commits.
-          TZ: Africa/Cairo
+          # The git helper needs an identity to make its commits.
+          TZ: UTC
         run: |
           git config --global user.email "ci@mytoolkit.local"
           git config --global user.name "MyToolKit CI"
