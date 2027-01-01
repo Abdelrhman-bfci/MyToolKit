@@ -143,6 +143,44 @@ func (a *App) LogCompare(first, second int, scope string, valuesOnly bool) (*log
 	return logs.CompareFlows(left, right, valuesOnly), nil
 }
 
+// LogSteps follows the classes that handled one request, in the order the log
+// recorded them, with the values each one carried.
+func (a *App) LogSteps(index int, scope, source string) ([]logs.TraceStep, error) {
+	a.logs.mu.Lock()
+	session := a.logs.session
+	a.logs.mu.Unlock()
+	if session == nil {
+		return nil, errors.New("no logs are open")
+	}
+	flow := flowAt(session, index, scope)
+	if flow == nil {
+		return nil, errors.New("that flow is no longer open")
+	}
+	var ranges []logs.Line
+	for _, r := range flow.LogRanges {
+		if source == "" || r.Source == source {
+			ranges, source = r.Ranges, r.Source
+			break
+		}
+	}
+	if len(ranges) == 0 {
+		return nil, errors.New("no source lines were recorded for this flow")
+	}
+	text := session.ReadLines(source, ranges)
+	if fresh, err := os.ReadFile(source); err == nil {
+		lines := splitText(string(fresh))
+		var b []byte
+		for _, r := range ranges {
+			for n := r.Line; n <= r.Last && n >= 1 && n <= len(lines); n++ {
+				b = append(b, lines[n-1]...)
+				b = append(b, '\n')
+			}
+		}
+		text = string(b)
+	}
+	return logs.BuildClassTrace(flow, source, logs.SourceLineNumbers(ranges), text), nil
+}
+
 // FormatLogXML indents the XML documents inside a block of log text.
 func (a *App) FormatLogXML(text string) string { return logs.FormatLogXML(text) }
 

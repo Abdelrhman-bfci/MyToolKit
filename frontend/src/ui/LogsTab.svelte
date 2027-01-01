@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog } from '../lib/api'
-  import { attempt, formatBody, formatRaw, loadComparison, logs, markCompare, openLogs, openRecentLogs, showRaw, say } from '../lib/state.svelte'
+  import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
+  import { attempt, formatBody, formatRaw, loadComparison, loadSteps, logs, markCompare, openLogs, openRecentLogs, showDetails, showRaw, say } from '../lib/state.svelte'
   import '../logs.css'
 
   let history = $state<RecentLog[]>([])
@@ -52,7 +52,7 @@
     await openLogs()
     history = (await attempt(() => api.RecentLogs())) ?? []
   }
-  const pick = (i: number) => { logs.selected = i; logs.panel = ''; if (logs.compare >= 0) loadComparison() }
+  const pick = (i: number) => { logs.selected = i; logs.panel = ''; if (logs.compare >= 0) loadComparison(); if (logs.pane === 'details') { logs.steps = null; loadSteps() } }
   const failed = (call: LogCall) => call.status != null && call.status !== '' && call.status !== '200'
   const sideA = $derived(logs.compare >= 0 ? list[logs.compare] : undefined)
   const comparing = $derived(logs.compare >= 0 && logs.compare !== logs.selected)
@@ -209,6 +209,7 @@
               </div>
             </div>
             <span style="flex:1"></span>
+            <button class="text-btn" aria-pressed={logs.pane === 'details'} onclick={() => showDetails()}>{logs.pane === 'details' ? 'Events' : 'Details'}</button>
             <button class="text-btn" aria-pressed={logs.compare === logs.selected} onclick={() => { markCompare() }}>{logs.compare === logs.selected ? 'Stop comparing' : 'Compare'}</button>
             <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
             <button class="text-btn" onclick={() => showRaw('raw')}>Raw log</button>
@@ -219,6 +220,33 @@
               <header class="row"><h2>{logs.panel === 'raw' ? 'Original lines' : 'Body'}</h2><span style="flex:1"></span><button class="text-btn" aria-pressed={logs.formatted} onclick={() => (logs.panel === 'raw' ? formatRaw() : formatBody())}>{logs.formatted ? 'Raw' : 'Format'}</button><button class="text-btn" onclick={() => copy(logs.panel === 'raw' ? logs.raw : logs.payload, logs.panel === 'raw' ? 'Log' : 'Body')}>Copy</button><button class="text-btn" onclick={() => (logs.panel = '')}>Close</button></header>
               <pre>{logs.panel === 'raw' ? logs.raw : logs.payload}</pre>
             </div>
+          {/if}
+
+          {#if logs.pane === 'details'}
+            <section class="card">
+              <header><h2>Flow details</h2><span class="count">{logs.steps?.length ?? 0} steps</span></header>
+              {#if logs.steps}
+                {#each logs.steps as step, i (i)}
+                  <details class="step" open={i === 0}>
+                    <summary><span class="dot {(step.issues?.length ?? 0) ? 'error' : 'success'}"></span><span class="service cut">{step.name || 'unknown class'}</span>{#if step.activity}<span class="pill warn">{step.activity}</span>{/if}<span class="soft cut">{step.methods?.join(', ') ?? ''}</span><span class="num">{step.input.length} in · {step.output.length} out{step.config.length ? ` · ${step.config.length} config` : ''}</span></summary>
+                    {#each ([['Input', step.input], ['Output', step.output], ['Config', step.config]] as [string, TraceValue[]][]) as [title, values] (title)}
+                      {#if values.length}
+                        <div class="group"><h3>{title}</h3>
+                          {#each values as value, k (k)}
+                            <div class="rowline"><span></span><span class="service cut">{value.name || value.label || title}</span><span class="soft cut mono">{value.raw.slice(0, 90)}</span><span class="num">{value.format ?? ''}</span><span class="pill mono">line {value.line}</span></div>
+                          {/each}
+                        </div>
+                      {/if}
+                    {/each}
+                    {#if step.issues?.length}<div class="group"><h3>Issues</h3>{#each step.issues as issue, k (k)}<div class="rowline"><span class="dot error"></span><span class="service cut">{issue.code ?? 'Exception'}</span><span class="soft cut">{issue.statusMessage ?? ''}</span><span class="num">{issue.status ?? ''}</span><span></span></div>{/each}</div>{/if}
+                  </details>
+                {:else}
+                  <p class="empty">No class was read for this request.</p>
+                {/each}
+              {:else}
+                <p class="empty">Reading the classes…</p>
+              {/if}
+            </section>
           {/if}
 
           {#if comparing}
@@ -320,6 +348,10 @@
   .trend .col { flex: 1; display: flex; align-items: flex-end; height: 100%; }
   .trend .col span { display: block; width: 100%; background: var(--fl-accent); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .8; }
   .trend .col:hover span { opacity: 1; }
+  .step { border-bottom: 1px solid var(--fl-divider); } .step:last-child { border-bottom: 0; }
+  .step summary { display: grid; grid-template-columns: 8px minmax(0, 1.3fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; cursor: pointer; font-size: 12.5px; }
+  .step summary::-webkit-details-marker { display: none; }
+  .step[open] summary { background: var(--fl-subtle); }
   .group h3 { font-size: 11.5px; font-weight: 640; letter-spacing: .04em; text-transform: uppercase; color: var(--fl-faint); padding: 8px 12px 4px; }
   .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .viewer header { padding: 8px 12px; border-bottom: 1px solid var(--fl-line); }

@@ -72,6 +72,8 @@ export interface LogsView {
 export interface RecentLog { id: string; openedAt: number; files: string[] }
 export interface CompareRow { a?: any; b?: any; i: number; j: number; change: string }
 export interface Comparison { calls: CompareRow[]; events: CompareRow[]; settings: CompareRow[]; issues: CompareRow[] }
+export interface TraceValue { line: number; label?: string; name?: string; raw: string; format?: string }
+export interface TraceStep { name: string; activity?: string; thread?: string; spanId?: string; time?: number; line: number; methods?: string[]; records: number; input: TraceValue[]; output: TraceValue[]; config: TraceValue[]; issues: LogEvent[] }
 
 interface Api {
   Shown(page: { asked: number; answered: number; files: number; runs: number }): Promise<void>
@@ -84,6 +86,7 @@ interface Api {
   FormatLogXML(text: string): Promise<string>
   FormatXML(text: string): Promise<string>
   FormatJSON(text: string): Promise<string>
+  LogSteps(index: number, scope: string, source: string): Promise<TraceStep[]>
   RecentLogs(): Promise<RecentLog[]>
   OpenRecentLog(id: string): Promise<LogsView>
   RemoveRecentLog(id: string): Promise<void>

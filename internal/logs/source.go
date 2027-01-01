@@ -381,3 +381,14 @@ func (s *Session) Payload(id int) (string, bool) {
 	raw, ok := s.Bodies[id]
 	return raw, ok
 }
+
+// SourceLineNumbers lists the physical lines of a set of ranges.
+func SourceLineNumbers(ranges []Line) []int {
+	var numbers []int
+	for _, r := range ranges {
+		for n := r.Line; n <= r.Last; n++ {
+			numbers = append(numbers, n)
+		}
+	}
+	return numbers
+}

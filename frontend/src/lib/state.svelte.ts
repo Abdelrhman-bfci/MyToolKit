@@ -1,5 +1,5 @@
 import type { ToolId } from './tools'
-import { api, type Comparison, type Conn, type DbObject, type LogsView, type Project } from './api'
+import { api, type Comparison, type Conn, type DbObject, type LogsView, type Project, type TraceStep } from './api'
 
 export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools' | 'logs'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
 export interface Dialog { kind: 'project' | 'import' | 'wsdl' | 'mock' | 'action' | 'tomock' | 'conn' | 'sqldev'; pid?: string; iid?: string; mid?: string; data?: any }
@@ -45,6 +45,7 @@ export const logs = $state({
   view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0,
   query: '', state: 'all', sort: 'latest', dashboard: false, busy: false,
   compare: -1, valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
+  pane: 'events' as 'events' | 'details', steps: null as TraceStep[] | null,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
 })
 /** Opens log files and shows them in their own tab. */
@@ -68,6 +69,19 @@ export async function openRecentLogs(id: string) {
   logs.panel = ''
   open('logs', '', '')
 }
+/** Follows the classes that handled the selected request. */
+export async function loadSteps() {
+  if (logs.pane !== 'details') return
+  const scope = logs.scope === 'thread' ? '' : logs.scope
+  const steps = await attempt(() => api.LogSteps(logs.selected, scope, ''))
+  logs.steps = steps ?? null
+}
+/** Switches the detail between events and the class steps. */
+export function showDetails() {
+  logs.pane = logs.pane === 'details' ? 'events' : 'details'
+  if (logs.pane === 'details') { logs.steps = null; loadSteps() }
+}
+
 /** Indents the XML documents in the open raw log, or puts it back. */
 export async function formatRaw() {
   if (logs.panel !== 'raw') return
