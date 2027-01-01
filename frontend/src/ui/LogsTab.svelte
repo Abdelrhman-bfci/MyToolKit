@@ -3,6 +3,7 @@
   import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
   import { stateName, stateTone, took } from '../lib/logfmt'
   import Icon from './Icon.svelte'
+  import LogChatDrawer from './LogChatDrawer.svelte'
   import FlowDiagram from './FlowDiagram.svelte'
   import Compare from './Compare.svelte'
   import CallDrawer from './CallDrawer.svelte'
@@ -213,14 +214,17 @@
               {#if flow.status}<span class="status-code {flow.status === '200' ? 'ok' : 'bad'}">{flow.status}</span>{/if}
             </div>
             <div class="flow-actions">
-            <button class="text-btn" aria-pressed={logChat.open} onclick={() => openLogChat()}>Ask Cursor</button>
-            <button class="text-btn" aria-pressed={solve.open} onclick={() => (solve.open = !solve.open)}>Solve with Cursor</button>
-            <button class="compare-trigger" onclick={() => openCompare()}><Icon name="switch" />Compare</button>
-            <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
+              <button class="compare-trigger" title="Compare two flows" onclick={() => openCompare()}><Icon name="switch" size={15} />Compare</button>
+              <button class="chat-trigger" title="Ask Cursor about this flow" aria-pressed={logChat.open} onclick={() => openLogChat()}><Icon name="Sparkles" size={15} />Ask Cursor</button>
+              <button class="icon-btn bookmark" aria-pressed={isMarked(logs.scope, flow.id)} title="Bookmark this flow" aria-label="Bookmark this flow" onclick={() => toggleBookmark(logs.scope, flow.id)}><Icon name="Bookmark" /></button>
+              <div class="nav-buttons">
+                <button class="icon-btn" title="Previous flow" aria-label="Previous flow" disabled={logs.selected <= 0} onclick={() => pick(logs.selected - 1)}><Icon name="ChevronUp" /></button>
+                <button class="icon-btn" title="Next flow" aria-label="Next flow" disabled={logs.selected >= list.length - 1} onclick={() => pick(logs.selected + 1)}><Icon name="ChevronDown" /></button>
+              </div>
             </div>
             <div class="meta">
               <span>{took(flow.duration)}</span>
-              <span class="meta-id"><code>{flow.id}</code><button class="raw-toggle" role="switch" aria-checked={logs.panel === 'raw'} title={flow.scope ? `Show the original lines for this ${flow.scope}` : 'Show the original log lines for this request'} onclick={() => (logs.panel === 'raw' ? (logs.panel = '') : showRaw('raw'))}><span class="switch-track"></span>Raw log</button></span>
+              <span class="meta-id"><code>{flow.id}</code><button class="icon-btn" title="Copy the request id" aria-label="Copy the request id" onclick={() => copy(flow.id, 'Id')}><Icon name="Copy" /></button><button class="raw-toggle" role="switch" aria-checked={logs.panel === 'raw'} title={flow.scope ? `Show the original lines for this ${flow.scope}` : 'Show the original log lines for this request'} onclick={() => (logs.panel === 'raw' ? (logs.panel = '') : showRaw('raw'))}><span class="switch-track"></span>Raw log</button></span>
               {#if flow.thread}<span>thread {flow.thread}</span>{/if}
               {#if flow.traceId}<span>trace {flow.traceId.slice(0, 12)}…</span>{/if}
             </div>
@@ -303,24 +307,6 @@
             </div>
           {/if}
 
-          {#if logChat.open}
-            <section class="card chat">
-              <header><h2>Ask Cursor</h2><span class="count">{logChat.turns.length} turns</span><span style="flex:1"></span><button class="text-btn" onclick={() => clearLogChat()}>New chat</button><button class="text-btn" onclick={() => (logChat.open = false)}>Close</button></header>
-              <details class="summary"><summary>Review context</summary><textarea bind:value={logChat.summary} rows="8" aria-label="The summary that is sent"></textarea><p class="soft">Codes, states, timings, issue types and setting names only. No ids, values, file names or payloads.</p></details>
-              <div class="turns">
-                {#each logChat.turns as turn, i (i)}
-                  <p class="q">{turn.q}</p>
-                  <p class="a">{turn.a || (logChat.busy ? '…' : '')}</p>
-                {:else}
-                  <p class="soft">Ask about this request: why it failed, what the settings mean, what to check next.</p>
-                {/each}
-              </div>
-              <div class="compose">
-                <textarea bind:value={logChat.text} rows="2" placeholder="Ask about this request" aria-label="Your question" onkeydown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) askLog() }}></textarea>
-                {#if logChat.busy}<button class="text-btn" onclick={() => stopLogChat()}>Stop</button>{:else}<button class="primary" onclick={() => askLog()}>Send</button>{/if}
-              </div>
-            </section>
-          {/if}
 
           {#if solve.open}
             <section class="card solve">
@@ -393,7 +379,7 @@
                     <span class="service cut">{issue.code ?? 'Exception'}</span>
                     <span class="soft cut">{issue.statusMessage ?? issue.site ?? issue.service ?? ''}{issue.request ? ` · ${issue.request}` : ''}</span>
                     <span>{#if issue.status ?? issue.http}<span class="status-code bad">{issue.status ?? issue.http}</span>{/if}</span>
-                    <span><button class="solve-issue" onclick={() => (solve.open = true)}><Icon name="ai" />Solve with Cursor</button></span>
+                    <span><button class="text-btn solve-issue" title="Solve with Cursor" onclick={() => (solve.open = true)}><Icon name="WandSparkles" size={15} />Solve with Cursor</button></span>
                   </div>
                 {:else}
                   <p class="empty">Nothing was logged as an issue in this request.</p>
@@ -423,6 +409,9 @@
 
         {#if logs.compareOpen && flow}
           <Compare />
+        {/if}
+        {#if logChat.open && flow}
+          <LogChatDrawer {flow} onclose={() => (logChat.open = false)} />
         {/if}
         {#if openCall && flow}
           <CallDrawer {flow} call={openCall} initial={openEvent ?? undefined} onclose={() => { openCall = null; openEvent = null }} />

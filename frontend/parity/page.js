@@ -7,6 +7,9 @@ export const PARTS = [
   { part: 'iconbtn', label: 'icon button', flowline: '.flow-actions .icon-btn', toolkit: '.flow-actions .icon-btn' },
   { part: 'panelaction', label: 'panel head action', flowline: '.panel-head > .icon-btn:last-child', toolkit: '.card > header .icon-btn:last-child' },
   { part: 'flowactions', label: 'header action row', flowline: '.flow-actions', toolkit: '.flow-actions' },
+  { part: 'comparetrigger', label: 'compare trigger', flowline: '.compare-trigger', toolkit: '.compare-trigger' },
+  { part: 'chattrigger', label: 'ask cursor trigger', flowline: '.chat-trigger', toolkit: '.chat-trigger' },
+  { part: 'solveissue', label: 'solve with cursor button', flowline: '.solve-issue', toolkit: '.solve-issue' },
   { part: 'segments', label: 'segmented control', flowline: '.segments', toolkit: '.segments' },
   { part: 'segment', label: 'segment', flowline: '.segments button', toolkit: '.segments button' },
   { part: 'tabs', label: 'tab strip', flowline: '.tabs', toolkit: '.fl .tabs' },
@@ -35,6 +38,9 @@ export function markup(flavour) {
     <button class="text-btn" data-part="textbtn">Ask Cursor</button>
     <button class="primary" data-part="primary">Solve with Cursor</button>
     <button class="icon-btn" data-part="iconbtn" aria-label="Expand">${icon}</button>
+    <button class="compare-trigger" data-part="comparetrigger">Compare</button>
+    <button class="chat-trigger" data-part="chattrigger">Ask Cursor</button>
+    <button class="text-btn solve-issue" data-part="solveissue">Solve with Cursor</button>
   </div>
   <div class="segments" data-part="segments"><button aria-pressed="true" data-part="segment">Graph</button><button>Timeline</button></div>
   <div class="tabs" data-part="tabs"><button role="tab" aria-pressed="true" data-part="tab">Calls <span class="count" data-part="count">6</span></button><button role="tab">Issues <span class="count">3</span></button></div>
