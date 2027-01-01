@@ -25,7 +25,7 @@
 .fl h1 { font-size: 26px; letter-spacing: -.045em; font-weight: 700; line-height: 1.3; }
 .fl h2 { font-size: 16px; font-weight: 660; letter-spacing: -.027em; }
 .fl h3 { font-size: 14px; letter-spacing: -.02em; font-weight: 600; }
-.fl button { border: 0; background: none; padding: 0; color: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 7px; font-weight: 510; cursor: pointer; }
+:where(.fl button) { border: 0; background: none; padding: 0; color: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 7px; font-weight: 510; cursor: pointer; }
 .fl button:disabled { opacity: .38; cursor: default; }
 .fl button:focus-visible, .fl input:focus-visible { outline: 2px solid var(--fl-accent); outline-offset: -2px; }
 .fl .bar { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--fl-line); background: var(--fl-surface); min-height: 48px; }
@@ -66,7 +66,7 @@
 .fl .dot.partial { background: var(--fl-amber); }
 .fl .detail { min-width: 0; min-height: 0; overflow: auto; padding: 24px var(--pad) 32px; display: flex; flex-direction: column; gap: 20px; }
 .fl .detail > * { max-width: 1550px; margin-inline: auto; width: 100%; flex: none; }
-.fl .flow-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.fl .flow-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .fl .head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 7px 10px; }
 .fl .head .title { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .fl .head .title h1 { font-size: 26px; letter-spacing: -.045em; font-weight: 700; line-height: 1.3; }
@@ -85,6 +85,7 @@
 .fl .card > header { display: flex; align-items: center; gap: 8px; padding: 0 20px; height: 58px; border-bottom: 1px solid var(--fl-divider); }
 .fl .card > header h2 { font-size: 16px; font-weight: 660; letter-spacing: -.027em; }
 .fl .card > header .count { margin-left: auto; }
+.fl .card > header :is(.icon, .icon-btn):last-child { border-radius: 8px; border: 1px solid var(--fl-line); background: var(--fl-surface); box-shadow: var(--fl-shadow); }
 .fl .rows { display: flex; flex-direction: column; }
 .fl .rowline { display: grid; grid-template-columns: 18px minmax(0, 1.4fr) minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 0 20px; height: 51px; border-bottom: 1px solid var(--fl-divider); font-size: 12.5px; color: var(--fl-secondary); }
 .fl .rowline:last-child { border-bottom: 0; }
@@ -103,6 +104,8 @@
 .fl th:first-child, .fl td:first-child { padding-left: 20px; }
 .fl th:last-child, .fl td:last-child { padding-right: 20px; }
 .fl td { padding: 0 14px; height: 51px; border-bottom: 1px solid var(--fl-divider); font-variant-numeric: tabular-nums; color: var(--fl-secondary); font-size: 12.5px; }
+.fl th:first-child, .fl td:first-child { padding-left: 22px; }
+.fl th:last-child, .fl td:last-child { padding-right: 22px; }
 .fl tbody tr:hover { background: var(--fl-subtle); }
 .fl tbody tr:last-child td { border-bottom: 0; }
 .fl .bar-cell { height: 6px; border-radius: 999px; background: var(--fl-accent-bg); overflow: hidden; min-width: 60px; }
@@ -111,8 +114,8 @@
 .fl .empty h1 { color: var(--fl-ink); margin-bottom: 6px; }
 .fl .empty p { max-width: 52ch; margin: 0 auto 14px; }
 .fl .note { color: var(--fl-amber); background: var(--fl-amber-bg); border-radius: 9px; padding: 8px 11px; font-size: 12.5px; }
-.fl .tabs { display: flex; align-items: center; gap: clamp(14px, 2vw, 34px); padding: 0 20px; overflow-x: auto; border-bottom: 1px solid var(--fl-line); }
-.fl .tabs > button[role='tab'] { color: var(--fl-muted); border-radius: 0; padding: 0 1px; height: 53px; font-size: 13px; font-weight: 540; border-bottom: 2px solid transparent; gap: 8px; flex: none; }
+.fl .tabs { display: flex; align-items: center; gap: clamp(14px, 2vw, 34px); padding: 0 21px; overflow-x: auto; border-bottom: 1px solid var(--fl-line); }
+.fl .tabs > button[role='tab'] { color: var(--fl-muted); border-radius: 0; padding: 0 1px; height: 53px; font-size: 13px; font-weight: 540; border-bottom: 2px solid transparent; gap: 7px; flex: none; }
 .fl .tabs > button[role='tab']:hover { color: var(--fl-accent); background: none; }
 .fl .tabs > button[role='tab'][aria-pressed='true'] { border-color: var(--fl-accent); color: var(--fl-accent); }
 .fl .tabs > button[role='tab'][aria-pressed='true'] .count { color: var(--fl-accent); background: var(--fl-accent-bg); }

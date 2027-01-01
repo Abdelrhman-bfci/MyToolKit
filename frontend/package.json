@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node -e \"require('fs').writeFileSync('dist/.gitkeep','')\"",
+    "build": "npm run parity && vite build && node -e \"require('fs').writeFileSync('dist/.gitkeep','')\"",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --test src/lib/tools.test.ts src/lib/smart.test.ts"
+    "test": "node --test src/lib/tools.test.ts src/lib/smart.test.ts",
+    "parity": "node parity/check.mjs"
   },
   "devDependencies": {
     "@codemirror/autocomplete": "^6.20.4",
