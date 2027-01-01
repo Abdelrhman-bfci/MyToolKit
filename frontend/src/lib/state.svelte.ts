@@ -50,6 +50,7 @@ export const logs = $state({
   bookmarks: [] as string[], starred: false, page: 0,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
   records: 'calls' as 'calls' | 'issues' | 'events' | 'comparison',
+  history: false, interval: -1,
 })
 /** Opens log files and shows them in their own tab. */
 export async function openLogs() {
@@ -71,6 +72,17 @@ export async function openRecentLogs(id: string) {
   logs.dashboard = false
   logs.panel = ''
   open('logs', '', '')
+}
+/** Opens the recent logs drawer, the way Flowline keeps them. */
+export function openHistory() { logs.history = true }
+export function closeHistory() { logs.history = false }
+/** Shows one flow the dashboard pointed at. */
+export function showFlow(index: number) {
+  logs.dashboard = false
+  logs.selected = index
+  logs.panel = ''
+  logs.records = 'calls'
+  if (logs.pane === 'details') { logs.steps = null; loadSteps() }
 }
 /** Follows the classes that handled the selected request. */
 export async function loadSteps() {

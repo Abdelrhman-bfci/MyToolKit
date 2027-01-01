@@ -13,14 +13,15 @@ var inboundCallers = map[string]bool{"Client": true, "MCC": true}
 
 // Latency is the shape of a set of measured requests.
 type Latency struct {
-	Samples int    `json:"samples"`
-	Average *int64 `json:"average"`
-	Median  *int64 `json:"median"`
-	P95     *int64 `json:"p95"`
-	Slowest *int64 `json:"slowest"`
-	Fastest *int64 `json:"fastest"`
-	Known   int    `json:"known"`
-	Errors  int    `json:"errors"`
+	Samples int      `json:"samples"`
+	Average *int64   `json:"average"`
+	Median  *int64   `json:"median"`
+	P95     *int64   `json:"p95"`
+	Slowest *int64   `json:"slowest"`
+	Fastest *int64   `json:"fastest"`
+	Known   int      `json:"known"`
+	Errors  int      `json:"errors"`
+	Records []sample `json:"records,omitempty"`
 }
 
 type sample struct {
@@ -37,6 +38,8 @@ type Row struct {
 	Label string `json:"label"`
 	Calls int    `json:"calls"`
 	Latency
+	// Records is what the window lists when a code is selected.
+	Records []sample `json:"records,omitempty"`
 
 	samples []sample
 }
@@ -46,6 +49,8 @@ type Bucket struct {
 	Start int64 `json:"start"`
 	End   int64 `json:"end"`
 	Latency
+	// Records is what the window lists when an interval is selected.
+	Records []sample `json:"records,omitempty"`
 }
 
 // Totals summarises every measured request in the session.
@@ -159,6 +164,7 @@ func latencyTrend(records []sample) []Bucket {
 	}
 	for i := range buckets {
 		buckets[i].Latency = latencyStats(groups[i])
+		buckets[i].Records = groups[i]
 	}
 	return buckets
 }
@@ -216,6 +222,7 @@ func RequestMetrics(flows []*Flow) Metrics {
 			continue
 		}
 		row.Latency = latencyStats(row.samples)
+		row.Records = row.samples
 		rows = append(rows, *row)
 	}
 	sort.SliceStable(rows, func(i, j int) bool {

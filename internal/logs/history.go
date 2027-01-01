@@ -26,6 +26,8 @@ type History struct {
 
 type historyFile struct {
 	Entries []Recent `json:"entries"`
+	// Restore asks the window to reopen the newest selection at startup.
+	Restore bool `json:"restore"`
 }
 
 // NewHistory reads and writes the list in the given folder.
@@ -72,7 +74,7 @@ func (h *History) Record(files []string) error {
 	if len(entries) > 20 {
 		entries = entries[:20]
 	}
-	return h.save(entries)
+	return h.save(entries, h.Restore())
 }
 
 // Remove forgets one selection. The files are left as they are.
@@ -83,11 +85,27 @@ func (h *History) Remove(id string) error {
 			kept = append(kept, entry)
 		}
 	}
-	return h.save(kept)
+	return h.save(kept, h.Restore())
 }
 
 // Clear forgets every selection.
-func (h *History) Clear() error { return h.save(nil) }
+func (h *History) Clear() error { return h.save(nil, h.Restore()) }
+
+// Restore reports whether the newest selection is reopened at startup.
+func (h *History) Restore() bool {
+	b, err := os.ReadFile(h.file)
+	if err != nil {
+		return false
+	}
+	var data historyFile
+	if json.Unmarshal(b, &data) != nil {
+		return false
+	}
+	return data.Restore
+}
+
+// SetRestore keeps the startup preference with the list.
+func (h *History) SetRestore(on bool) error { return h.save(h.List(), on) }
 
 // Find gives the files of one entry.
 func (h *History) Find(id string) ([]string, bool) {
@@ -99,11 +117,11 @@ func (h *History) Find(id string) ([]string, bool) {
 	return nil, false
 }
 
-func (h *History) save(entries []Recent) error {
+func (h *History) save(entries []Recent, restore bool) error {
 	if err := os.MkdirAll(filepath.Dir(h.file), 0o755); err != nil {
 		return err
 	}
-	b, err := json.Marshal(historyFile{Entries: entries})
+	b, err := json.Marshal(historyFile{Entries: entries, Restore: restore})
 	if err != nil {
 		return err
 	}

@@ -266,6 +266,42 @@ func trimCR(s string) string {
 	return s
 }
 
+// LogHistory is the recent list together with the startup preference.
+type LogHistory struct {
+	Entries []logs.Recent `json:"entries"`
+	Restore bool          `json:"restore"`
+}
+
+// LogHistory gives the recent selections and whether the newest one reopens at startup.
+func (a *App) LogHistory() LogHistory {
+	entries := a.logs.history.List()
+	if entries == nil {
+		entries = []logs.Recent{}
+	}
+	return LogHistory{Entries: entries, Restore: a.logs.history.Restore()}
+}
+
+// RestoreOnStartup keeps the preference for reopening the newest selection.
+func (a *App) RestoreOnStartup(on bool) (LogHistory, error) {
+	if err := a.logs.history.SetRestore(on); err != nil {
+		return a.LogHistory(), err
+	}
+	return a.LogHistory(), nil
+}
+
+// restoreLogs reopens the newest selection when the preference is on. A file
+// that is gone is reported in the notes and never blocks the window.
+func (a *App) restoreLogs() {
+	if !a.logs.history.Restore() {
+		return
+	}
+	entries := a.logs.history.List()
+	if len(entries) == 0 {
+		return
+	}
+	_, _ = a.ReadLogs(entries[0].Files)
+}
+
 // RecentLogs lists the selections opened before, newest first.
 func (a *App) RecentLogs() []logs.Recent { return a.logs.history.List() }
 

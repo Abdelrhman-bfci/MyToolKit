@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { api, type LogCall, type LogEvent, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
-  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, openSolve, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
+  import { api, type LogCall, type LogEvent, type LogFlow, type TraceValue } from '../lib/api'
+  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openHistory, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, openSolve, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
   import { stateName, stateTone, took } from '../lib/logfmt'
   import Icon from './Icon.svelte'
   import LogChatDrawer from './LogChatDrawer.svelte'
@@ -8,9 +8,10 @@
   import FlowDiagram from './FlowDiagram.svelte'
   import Compare from './Compare.svelte'
   import CallDrawer from './CallDrawer.svelte'
+  import Dashboard from './Dashboard.svelte'
+  import HistoryDrawer from './HistoryDrawer.svelte'
   import '../logs.css'
 
-  let history = $state<RecentLog[]>([])
   let diagramOpen = $state(false)
   let openCall = $state<LogCall | null>(null)
   let openEvent = $state<LogEvent | null>(null)
@@ -55,7 +56,6 @@
   }
   const open = async () => {
     await openLogs()
-    history = (await attempt(() => api.RecentLogs())) ?? []
   }
   /** Opens the drawer on the call that logged this event, on that event's tab. */
   const openEventAt = (event: LogEvent) => {
@@ -74,7 +74,6 @@
   })
   const slowest = $derived((flow?.integrations ?? []).filter((c) => c.duration != null).sort((a, b) => (b.duration ?? 0) - (a.duration ?? 0))[0] ?? { service: '—', duration: 0 })
 
-  $effect(() => { api.RecentLogs().then((l) => (history = l)).catch(() => (history = [])) })
 </script>
 
 <div class="fl">
@@ -87,26 +86,9 @@
     <span style="flex:1"></span>
     <span class="local">Local analysis</span>
     {#if view}
-      <button class="text-btn" aria-pressed={!logs.dashboard} onclick={() => (logs.dashboard = false)}>Flows</button>
-      <button class="text-btn" aria-pressed={logs.dashboard} onclick={() => (logs.dashboard = true)}>Dashboard</button>
+      <button class="text-btn" aria-pressed={logs.dashboard} title="Response time dashboard" aria-label="Response time dashboard" onclick={() => (logs.dashboard = !logs.dashboard)}><Icon name="ChartNoAxesColumn" /><span>Dashboard</span></button>
+      <button class="text-btn" title="Recent logs" aria-label="Log history" onclick={openHistory}><Icon name="History" /><span>History</span></button>
     {/if}
-    <details class="history">
-      <summary class="text-btn">History {history.length ? `(${history.length})` : ''}</summary>
-      <div class="menu">
-        {#if history.length}
-          {#each history as entry (entry.id)}
-            <div class="entry">
-              <button class="link" onclick={() => openRecentLogs(entry.id)}>{entry.files.map((f) => f.split(/[\\/]/).pop()).join(', ')}</button>
-              <span class="soft">{new Date(entry.openedAt).toLocaleString('en-GB')}</span>
-              <button class="x" title="Remove from history" onclick={async () => { await attempt(() => api.RemoveRecentLog(entry.id)); history = (await attempt(() => api.RecentLogs())) ?? [] }}>×</button>
-            </div>
-          {/each}
-          <button class="link clear" onclick={async () => { await attempt(() => api.ClearRecentLogs()); history = [] }}>Clear history</button>
-        {:else}
-          <p class="soft">No log was opened yet.</p>
-        {/if}
-      </div>
-    </details>
     <button class="primary" onclick={open}>Open logs</button>
   </header>
 
@@ -117,38 +99,7 @@
       <button class="primary" onclick={open}>Open logs</button>
     </div>
   {:else if logs.dashboard}
-    <div class="detail">
-      <div class="stats">
-        <div class="stat"><span class="label">Measured requests</span><strong>{view.metrics.totals.measured ?? 0}</strong><span class="sub">{view.metrics.totals.unmeasured ? `${view.metrics.totals.unmeasured} missing timings` : `${view.metrics.totals.groups ?? 0} request codes`}</span></div>
-        <div class="stat"><span class="label">Average</span><strong>{total(view.metrics.totals.average)}</strong><span class="sub">median {total(view.metrics.totals.median)}</span></div>
-        <div class="stat"><span class="label">P95</span><strong>{total(view.metrics.totals.p95)}</strong><span class="sub">peak {total(view.metrics.totals.peak)}</span></div>
-        <div class="stat"><span class="label">Non-200</span><strong>{view.metrics.totals.errors ?? 0}</strong><span class="sub">of {view.metrics.totals.known ?? 0} known statuses</span></div>
-      </div>
-      <section class="card">
-        <header><h2>Request breakdown</h2><span class="count">{view.metrics.rows.length} codes</span></header>
-        {#if view.metrics.rows.length}
-          <table>
-            <thead><tr><th>Code</th><th>Measured</th><th>Average</th><th>Median</th><th>P95</th><th>Peak</th><th>Non-200</th></tr></thead>
-            <tbody>
-              {#each view.metrics.rows as row (row.key)}
-                <tr><td><b>{row.label}</b></td><td>{row.samples}</td><td>{total(row.average)}</td><td>{total(row.median)}</td><td>{total(row.p95)}</td><td>{total(row.slowest)}</td><td class:bad={row.errors > 0}>{row.errors}</td></tr>
-              {/each}
-            </tbody>
-          </table>
-        {:else}
-          <p class="empty">No inbound request was measured in these files.</p>
-        {/if}
-      </section>
-      <section class="card">
-        <header><h2>Latency over time</h2><span class="count">{view.metrics.trend.length} intervals</span></header>
-        <div class="trend">
-          {#each view.metrics.trend as bucket, i (i)}
-            {@const peak = Math.max(...view.metrics.trend.map((b) => b.average ?? 0), 1)}
-            <div class="col" title="{clock(bucket.start)} · {bucket.samples} requests · {total(bucket.average)}"><span style="height: {Math.max(2, ((bucket.average ?? 0) / peak) * 100)}%"></span></div>
-          {/each}
-        </div>
-      </section>
-    </div>
+    <div class="body dashboard"><Dashboard /></div>
   {:else}
     <div class="body">
       <aside class="rail">
@@ -383,6 +334,10 @@
         {/if}
       </section>
     </div>
+  {/if}
+
+  {#if logs.history}
+    <HistoryDrawer />
   {/if}
 </div>
 

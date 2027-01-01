@@ -59,17 +59,19 @@ export interface LogFlow {
   status?: string; state: string; events: LogEvent[]; issues: LogEvent[]; integrations: LogCall[]
   logRanges?: { source: string; ranges: { line: number; last: number }[] }[]
 }
+export interface LogRecord { index: number; label: string; time?: number; duration: number; status?: string }
 export interface LogRow {
   key: string; label: string; calls: number; samples: number; average?: number; median?: number; p95?: number
-  slowest?: number; fastest?: number; known: number; errors: number
+  slowest?: number; fastest?: number; known: number; errors: number; records?: LogRecord[]
 }
 export interface LogsView {
   files: string[]; flows: LogFlow[]; traces: LogFlow[]; spans: LogFlow[]
   stats: { unlinked?: number; unlinkedConfig?: number }
-  metrics: { rows: LogRow[]; trend: { start: number; end: number; samples: number; average?: number }[]; totals: Record<string, any> }
+  metrics: { rows: LogRow[]; trend: { start: number; end: number; samples: number; average?: number; p95?: number; records?: LogRecord[] }[]; totals: Record<string, any> }
   notes: string[]
 }
 export interface RecentLog { id: string; openedAt: number; files: string[] }
+export interface LogHistory { entries: RecentLog[]; restore: boolean }
 export interface CompareRow { a?: any; b?: any; i: number; j: number; change: string }
 export interface Comparison { calls: CompareRow[]; events: CompareRow[]; settings: CompareRow[]; issues: CompareRow[] }
 export interface TraceValue { line: number; label?: string; name?: string; raw: string; format?: string }
@@ -97,6 +99,8 @@ interface Api {
   SolvePropose(folder: string, files: string[], evidence: string): Promise<Proposal>
   SolveApply(folder: string, diff: string, message: string, branch: string): Promise<string>
   AskLog(chat: string, text: string, summary: string): Promise<{ text: string; sent: string; firstMs: number; ms: number; stopped: boolean }>
+  LogHistory(): Promise<LogHistory>
+  RestoreOnStartup(on: boolean): Promise<LogHistory>
   RecentLogs(): Promise<RecentLog[]>
   OpenRecentLog(id: string): Promise<LogsView>
   RemoveRecentLog(id: string): Promise<void>

@@ -89,6 +89,7 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	a.mocks.OnEntry = func(e mock.Entry) { runtime.EventsEmit(ctx, "traffic", e) }
 	go a.loadProjects() // the window opens meanwhile
+	go a.restoreLogs()
 }
 
 func (a *App) loadProjects() {
