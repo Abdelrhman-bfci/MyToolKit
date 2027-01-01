@@ -1,10 +1,12 @@
 <script lang="ts">
   import type { CompareRow, LogFlow } from '../lib/api'
+  import { api } from '../lib/api'
   import { closeCompare, loadComparison, logList, logs, setCompareSide, swapCompare, showRaw } from '../lib/state.svelte'
+  import { diffLines, splitLines, type DiffRow } from '../lib/logdiff'
   import { clock, dateTime, shortService, stateName, stateTone, threadLabel, took } from '../lib/logfmt'
   import Icon from './Icon.svelte'
 
-  let tab = $state<'calls' | 'events' | 'settings' | 'issues'>('calls')
+  let tab = $state<'calls' | 'events' | 'settings' | 'issues' | 'original'>('calls')
   let query = $state('')
 
   const rows = $derived(logList())
@@ -25,6 +27,55 @@
   const total = $derived(counts.calls + counts.events + counts.settings + counts.issues)
   const shown = $derived((groups[tab] ?? []).filter((r) => !logs.changedOnly || r.change !== 'Same'))
   const delta = $derived(a && b && a.duration != null && b.duration != null ? (b.duration ?? 0) - (a.duration ?? 0) : null)
+  let rowsA = $state<DiffRow[]>([])
+  let originalState = $state<'idle' | 'reading' | 'ready' | 'failed'>('idle')
+  let cursor = $state(-1)
+
+  let pick = $state<{ A?: string; B?: string }>({})
+  const sourceOf = (f?: LogFlow, side?: 'A' | 'B') =>
+    (side && pick[side]) || f?.logRanges?.[0]?.source || logs.view?.files?.[0] || ''
+  const sourcesOf = (f?: LogFlow) => f?.logRanges?.map((r) => r.source) ?? []
+  const chooseSource = (side: 'A' | 'B', source: string) => {
+    pick = { ...pick, [side]: source }
+    void readOriginal()
+  }
+  const changedRows = $derived(rowsA.map((r, i) => ({ r, i })).filter(({ r }) => r.different))
+  const shownOriginal = $derived(logs.changedOnly ? rowsA.filter((r) => r.different) : rowsA)
+
+  /** Reads both original logs and lines them up, as Flowline's tab does. */
+  const readOriginal = async () => {
+    if (!a || !b) return
+    originalState = 'reading'
+    cursor = -1
+    try {
+      const scope = logs.scope === 'thread' ? '' : logs.scope
+      const [left, right] = await Promise.all([
+        api.LogRaw(logs.compare, scope, sourceOf(a, 'A')),
+        api.LogRaw(logs.compareB, scope, sourceOf(b, 'B')),
+      ])
+      rowsA = diffLines(splitLines(left ?? ''), splitLines(right ?? ''))
+      originalState = 'ready'
+    } catch {
+      rowsA = []
+      originalState = 'failed'
+    }
+  }
+
+  $effect(() => {
+    if (tab === 'original') void readOriginal()
+  })
+
+  const jump = (step: number) => {
+    const list = changedRows
+    if (!list.length) return
+    cursor = (cursor + step + list.length) % list.length
+    const at = list[cursor].i
+    const element = document.querySelectorAll<HTMLElement>('.original-row')[logs.changedOnly ? cursor : at]
+    element?.classList.add('current')
+    document.querySelectorAll<HTMLElement>('.original-row.current').forEach((el) => { if (el !== element) el.classList.remove('current') })
+    element?.scrollIntoView({ block: 'center' })
+  }
+
   const sides = $derived<{ side: 'A' | 'B'; f?: LogFlow }[]>([{ side: 'A', f: a }, { side: 'B', f: b }])
   const candidates = $derived.by(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -111,15 +162,65 @@
       </div>
 
       <div class="tabs compare-tabs" role="tablist">
-        {#each [['calls', 'Calls'], ['events', 'Events'], ['settings', 'Configuration'], ['issues', 'Issues']] as [id, name] (id)}
-          <button role="tab" aria-pressed={tab === id} onclick={() => (tab = id as typeof tab)}>{name} <span class="count">{(counts as any)[id]}</span></button>
+        {#each [['calls', 'Calls'], ['events', 'Events'], ['settings', 'Configuration'], ['issues', 'Issues'], ['original', 'Original log']] as [id, name] (id)}
+          <button role="tab" aria-pressed={tab === id} onclick={() => (tab = id as typeof tab)}>{name}{#if id !== 'original'} <span class="count">{(counts as any)[id]}</span>{:else if originalState === 'ready'} <span class="count">{changedRows.length}</span>{/if}</button>
         {/each}
         <span style="flex:1"></span>
         <span class="soft" style="align-self:center;padding-right:16px">{total} differences</span>
       </div>
 
       <div class="compare-results">
-        {#if logs.comparison}
+        {#if tab === 'original'}
+          <div class="original-tools">
+            <span class="soft">Ignoring timestamps, task IDs and correlation IDs</span>
+            <span style="flex:1"></span>
+            {#if originalState === 'ready'}
+              <strong class="original-count">{changedRows.length} {changedRows.length === 1 ? 'difference' : 'differences'}</strong>
+              <button class="icon-btn" title="Previous difference" aria-label="Previous difference" disabled={!changedRows.length} onclick={() => jump(-1)}><Icon name="ChevronUp" /></button>
+              <button class="icon-btn" title="Next difference" aria-label="Next difference" disabled={!changedRows.length} onclick={() => jump(1)}><Icon name="ChevronDown" /></button>
+            {/if}
+          </div>
+          <div class="original-files">
+            {#each sides as s (s.side)}
+              <div class="row">
+                <span class="side-tag">{s.side}</span>
+                <select
+                  aria-label={'Source for flow ' + s.side}
+                  value={sourceOf(s.f, s.side)}
+                  disabled={sourcesOf(s.f).length <= 1}
+                  onchange={(e) => chooseSource(s.side, (e.currentTarget as HTMLSelectElement).value)}>
+                  {#each sourcesOf(s.f).length ? sourcesOf(s.f) : [sourceOf(s.f, s.side)] as source}
+                    <option value={source}>{source}</option>
+                  {/each}
+                </select>
+              </div>
+            {/each}
+          </div>
+          <div class="original-lines">
+            {#if originalState === 'reading'}
+              <p class="empty">Reading both logs…</p>
+            {:else if originalState === 'failed'}
+              <p class="empty">Could not read both logs. Reopen the files and try again.</p>
+            {:else if !shownOriginal.length}
+              <p class="empty">{logs.changedOnly ? 'The two logs match line for line. Clear Differences only to see them.' : 'No lines were read.'}</p>
+            {:else}
+              {#each shownOriginal as row, i (i)}
+                <div class="original-row{row.different ? ' different' : ''}">
+                  {#each [row.a, row.b] as line, side}
+                    {#if !line}
+                      <span class="original-gap"></span>
+                    {:else}
+                      <span class="original-cell">
+                        <span class="original-number" title={sourceOf(side ? b : a, side ? 'B' : 'A') + ':' + line.line}>{row.a && row.b ? '' : side ? '+ ' : '− '}{line.line}</span>
+                        <code>{#if row.marks}{#each row.marks[side] as part}{#if part.changed}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}{:else}{line.text}{/if}</code>
+                      </span>
+                    {/if}
+                  {/each}
+                </div>
+              {/each}
+            {/if}
+          </div>
+        {:else if logs.comparison}
           <div class="rowline head"><span></span><span>A · {took(a?.duration)}</span><span>B · {took(b?.duration)}</span><span>Change</span><span></span></div>
           {#each shown as row, i (i)}
             <div class="rowline">
