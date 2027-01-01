@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
-  import { attempt, formatBody, formatRaw, loadComparison, loadSteps, logs, markCompare, openLogs, openRecentLogs, showDetails, showRaw, say } from '../lib/state.svelte'
+  import { attempt, formatBody, formatRaw, loadComparison, loadSteps, logs, markCompare, openLogs, openRecentLogs, showDetails, showPane, showRaw, say } from '../lib/state.svelte'
   import '../logs.css'
 
   let history = $state<RecentLog[]>([])
@@ -209,7 +209,8 @@
               </div>
             </div>
             <span style="flex:1"></span>
-            <button class="text-btn" aria-pressed={logs.pane === 'details'} onclick={() => showDetails()}>{logs.pane === 'details' ? 'Events' : 'Details'}</button>
+            <button class="text-btn" aria-pressed={logs.pane === 'details'} onclick={() => showPane('details')}>Details</button>
+            <button class="text-btn" aria-pressed={logs.pane === 'timeline'} onclick={() => showPane('timeline')}>Timeline</button>
             <button class="text-btn" aria-pressed={logs.compare === logs.selected} onclick={() => { markCompare() }}>{logs.compare === logs.selected ? 'Stop comparing' : 'Compare'}</button>
             <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
             <button class="text-btn" onclick={() => showRaw('raw')}>Raw log</button>
@@ -220,6 +221,26 @@
               <header class="row"><h2>{logs.panel === 'raw' ? 'Original lines' : 'Body'}</h2><span style="flex:1"></span><button class="text-btn" aria-pressed={logs.formatted} onclick={() => (logs.panel === 'raw' ? formatRaw() : formatBody())}>{logs.formatted ? 'Raw' : 'Format'}</button><button class="text-btn" onclick={() => copy(logs.panel === 'raw' ? logs.raw : logs.payload, logs.panel === 'raw' ? 'Log' : 'Body')}>Copy</button><button class="text-btn" onclick={() => (logs.panel = '')}>Close</button></header>
               <pre>{logs.panel === 'raw' ? logs.raw : logs.payload}</pre>
             </div>
+          {/if}
+
+          {#if logs.pane === 'timeline'}
+            {@const start = flow.start ?? 0}
+            {@const span = Math.max(flow.duration ?? 0, 1)}
+            <section class="card">
+              <header><h2>Timeline</h2><span class="count">{took(flow.duration)} from the first record</span></header>
+              <div class="timeline">
+                {#each flow.integrations as call, i (i)}
+                  {@const first = call.messages[0]?.time ?? start}
+                  {@const offset = Math.max(0, first - start)}
+                  {@const width = Math.max(2, ((call.duration ?? 0) / span) * 100)}
+                  <div class="lane">
+                    <span class="who cut">{call.caller ?? '—'} → {call.service ?? '—'}</span>
+                    <span class="track"><span class="bar {failed(call) ? 'bad' : call.complete ? 'ok' : 'part'}" style="left: {Math.min(98, (offset / span) * 100)}%; width: {Math.min(100, width)}%" title="{took(call.duration)}"></span></span>
+                    <span class="num">{took(call.duration)}</span>
+                  </div>
+                {/each}
+              </div>
+            </section>
           {/if}
 
           {#if logs.pane === 'details'}
@@ -348,6 +369,11 @@
   .trend .col { flex: 1; display: flex; align-items: flex-end; height: 100%; }
   .trend .col span { display: block; width: 100%; background: var(--fl-accent); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .8; }
   .trend .col:hover span { opacity: 1; }
+  .timeline { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .lane { display: grid; grid-template-columns: minmax(140px, 1.1fr) minmax(0, 3fr) 70px; gap: 10px; align-items: center; font-size: 12.5px; }
+  .track { position: relative; height: 12px; background: var(--fl-subtle); border-radius: 999px; overflow: hidden; }
+  .track .bar { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: var(--fl-accent); }
+  .track .bar.ok { background: var(--fl-green); } .track .bar.bad { background: var(--fl-red); } .track .bar.part { background: var(--fl-amber); }
   .step { border-bottom: 1px solid var(--fl-divider); } .step:last-child { border-bottom: 0; }
   .step summary { display: grid; grid-template-columns: 8px minmax(0, 1.3fr) auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 12px; cursor: pointer; font-size: 12.5px; }
   .step summary::-webkit-details-marker { display: none; }

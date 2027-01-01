@@ -45,7 +45,7 @@ export const logs = $state({
   view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0,
   query: '', state: 'all', sort: 'latest', dashboard: false, busy: false,
   compare: -1, valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
-  pane: 'events' as 'events' | 'details', steps: null as TraceStep[] | null,
+  pane: 'events' as 'events' | 'details' | 'timeline', steps: null as TraceStep[] | null,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
 })
 /** Opens log files and shows them in their own tab. */
@@ -76,11 +76,13 @@ export async function loadSteps() {
   const steps = await attempt(() => api.LogSteps(logs.selected, scope, ''))
   logs.steps = steps ?? null
 }
-/** Switches the detail between events and the class steps. */
-export function showDetails() {
-  logs.pane = logs.pane === 'details' ? 'events' : 'details'
+/** Switches the detail between events, the class steps and the timeline. */
+export function showPane(pane: 'events' | 'details' | 'timeline') {
+  logs.pane = logs.pane === pane ? 'events' : pane
   if (logs.pane === 'details') { logs.steps = null; loadSteps() }
 }
+export const showDetails = () => showPane('details')
+export const showTimeline = () => showPane('timeline')
 
 /** Indents the XML documents in the open raw log, or puts it back. */
 export async function formatRaw() {
