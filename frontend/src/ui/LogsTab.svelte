@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
-  import { attempt, formatBody, formatRaw, loadComparison, loadSteps, logs, markCompare, openLogs, openRecentLogs, showDetails, showPane, showRaw, say } from '../lib/state.svelte'
+  import { attempt, formatBody, formatRaw, isMarked, loadComparison, loadSteps, logs, markCompare, openLogs, openRecentLogs, showPane, showRaw, say, toggleBookmark } from '../lib/state.svelte'
   import '../logs.css'
 
   let history = $state<RecentLog[]>([])
@@ -14,6 +14,7 @@
   const shown = $derived.by(() => {
     const words = logs.query.toLowerCase().split(/\s+/).filter(Boolean)
     let rows = list.filter((f) => {
+      if (logs.starred && !isMarked(f.scope ?? '', f.id)) return false
       if (logs.state !== 'all' && f.state !== logs.state) return false
       if (!words.length) return true
       const t = text(f)
@@ -27,6 +28,9 @@
     return rows
   })
 
+  const pageSize = 50
+  const pages = $derived(Math.max(1, Math.ceil(shown.length / pageSize)))
+  const visible = $derived(shown.slice(logs.page * pageSize, logs.page * pageSize + pageSize))
   const clock = (ms?: number) => (ms == null ? '—' : new Date(ms).toLocaleTimeString('en-GB'))
   const took = (ms?: number) => {
     if (ms == null || ms < 0) return '—'
@@ -168,15 +172,17 @@
               <button aria-pressed={logs.scope === 'span'} onclick={() => { logs.scope = 'span'; logs.selected = 0 }}>Span ID</button>
             </div>
           {/if}
-          <label class="search"><input type="search" placeholder="Search flows, UID, service…" aria-label="Search flows" bind:value={logs.query} /><kbd>/</kbd></label>
+          <label class="search"><input type="search" placeholder="Search flows, UID, service…" aria-label="Search flows" bind:value={logs.query} oninput={() => (logs.page = 0)} /><kbd>/</kbd></label>
           <div class="filters">
             {#each [['all', 'All'], ['error', 'Failed'], ['partial', 'Partial'], ['success', 'Complete']] as [id, name] (id)}
-              <button aria-pressed={logs.state === id} onclick={() => (logs.state = id)}>{name}</button>
+              <button aria-pressed={logs.state === id} onclick={() => { logs.state = id; logs.page = 0 }}>{name}</button>
             {/each}
+            <button aria-pressed={logs.starred} title="Show only marked flows" onclick={() => { logs.starred = !logs.starred; logs.page = 0 }}>★</button>
           </div>
         </div>
         <div class="list">
-          {#each shown as f, i (f.scope + f.id + i)}
+          {#each visible as f, i (f.scope + f.id + i)}
+            <div class="flowrow" class:on={list[logs.selected] === f}>
             <button class="flow" aria-current={list[logs.selected] === f} onclick={() => pick(list.indexOf(f))}>
               <span class="dot {f.state}"></span>
               <span style="min-width:0">
@@ -185,10 +191,15 @@
               </span>
               <span class="when">{took(f.duration)}<br />{clock(f.start)}</span>
             </button>
+            <button class="star" title={isMarked(f.scope ?? '', f.id) ? 'Remove the mark' : 'Mark this flow'} aria-label={isMarked(f.scope ?? '', f.id) ? 'Remove the mark' : 'Mark this flow'} aria-pressed={isMarked(f.scope ?? '', f.id)} onclick={() => toggleBookmark(f.scope ?? '', f.id)}>{isMarked(f.scope ?? '', f.id) ? '★' : '☆'}</button>
+            </div>
           {:else}
             <p class="empty">{list.length ? 'No flow matches.' : 'No request was recognized in these files.'}</p>
           {/each}
         </div>
+        {#if pages > 1}
+          <div class="pager"><button class="text-btn" disabled={logs.page === 0} onclick={() => (logs.page = Math.max(0, logs.page - 1))}>Previous</button><span class="soft">{logs.page + 1} of {pages}</span><button class="text-btn" disabled={logs.page >= pages - 1} onclick={() => (logs.page = Math.min(pages - 1, logs.page + 1))}>Next</button></div>
+        {/if}
       </aside>
 
       <section class="detail">
@@ -369,6 +380,14 @@
   .trend .col { flex: 1; display: flex; align-items: flex-end; height: 100%; }
   .trend .col span { display: block; width: 100%; background: var(--fl-accent); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .8; }
   .trend .col:hover span { opacity: 1; }
+  .flowrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: 9px; }
+  .flowrow:hover { background: var(--fl-hover); }
+  .flowrow.on { background: var(--fl-selected); box-shadow: inset 2px 0 var(--fl-accent); }
+  .flowrow .flow { border-radius: 9px 0 0 9px; }
+  .flowrow .flow:hover, .flowrow .flow[aria-current='true'] { background: none; box-shadow: none; }
+  .star { color: var(--fl-faint); font-size: 13px; padding: 4px 8px; }
+  .star[aria-pressed='true'] { color: var(--fl-amber); }
+  .pager { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px; border-top: 1px solid var(--fl-divider); }
   .timeline { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
   .lane { display: grid; grid-template-columns: minmax(140px, 1.1fr) minmax(0, 3fr) 70px; gap: 10px; align-items: center; font-size: 12.5px; }
   .track { position: relative; height: 12px; background: var(--fl-subtle); border-radius: 999px; overflow: hidden; }

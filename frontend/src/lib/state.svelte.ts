@@ -46,6 +46,7 @@ export const logs = $state({
   query: '', state: 'all', sort: 'latest', dashboard: false, busy: false,
   compare: -1, valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
   pane: 'events' as 'events' | 'details' | 'timeline', steps: null as TraceStep[] | null,
+  bookmarks: [] as string[], starred: false, page: 0,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
 })
 /** Opens log files and shows them in their own tab. */
@@ -76,6 +77,17 @@ export async function loadSteps() {
   const steps = await attempt(() => api.LogSteps(logs.selected, scope, ''))
   logs.steps = steps ?? null
 }
+/** The mark of a flow in this session. It survives filtering and paging. */
+export const markOf = (scope: string, id: string) => scope + '\u0000' + id
+/** Bookmarks one flow, or takes the mark away. */
+export function toggleBookmark(scope: string, id: string) {
+  const mark = markOf(scope, id)
+  const at = logs.bookmarks.indexOf(mark)
+  if (at >= 0) logs.bookmarks.splice(at, 1)
+  else logs.bookmarks.push(mark)
+}
+export const isMarked = (scope: string, id: string) => logs.bookmarks.includes(markOf(scope, id))
+
 /** Switches the detail between events, the class steps and the timeline. */
 export function showPane(pane: 'events' | 'details' | 'timeline') {
   logs.pane = logs.pane === pane ? 'events' : pane

@@ -67,8 +67,6 @@
 .fl .filters button[aria-pressed='true'] { background: var(--fl-accent-bg); color: var(--fl-accent); font-weight: 600; }
 .fl .list { overflow: auto; min-height: 0; flex: 1; padding: 6px; }
 .fl .flow { width: 100%; display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 9px; border-radius: 9px; text-align: left; }
-.fl .flow:hover { background: var(--fl-hover); }
-.fl .flow[aria-current='true'] { background: var(--fl-selected); box-shadow: inset 2px 0 var(--fl-accent); }
 .fl .flow .code { font-weight: 600; letter-spacing: -.01em; }
 .fl .flow .meta { color: var(--fl-muted); font-size: 12px; display: flex; gap: 6px; min-width: 0; }
 .fl .flow .when { color: var(--fl-faint); font: 11.5px var(--fl-mono); white-space: nowrap; }
