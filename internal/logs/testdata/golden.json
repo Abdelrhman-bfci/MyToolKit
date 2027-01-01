@@ -1,0 +1,376 @@
+{
+ "stats": {
+  "unlinked": 1
+ },
+ "flows": [
+  {
+   "id": "as-9002",
+   "scope": null,
+   "code": "BalanceInqRs",
+   "status": "200",
+   "state": "partial",
+   "thread": "default task-17",
+   "hasAsync": true,
+   "start": 1797510780064,
+   "duration": null,
+   "traceId": null,
+   "spanIds": null,
+   "integrations": [
+    {
+     "request": "rq-2001",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": "200",
+     "complete": false,
+     "duration": null,
+     "messages": 1
+    }
+   ],
+   "events": [
+    {
+     "kind": "response",
+     "code": "BalanceInqRs",
+     "request": "rq-2001",
+     "async": "as-9002",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": "200",
+     "thread": "default task-17",
+     "time": 1797510780064,
+     "name": null,
+     "value": null,
+     "inferred": false,
+     "payload": null
+    }
+   ],
+   "logRanges": [
+    {
+     "source": "gateway.log",
+     "ranges": [
+      {
+       "line": 24,
+       "last": 26
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "as-9001",
+   "scope": null,
+   "code": "PaymentAddRs",
+   "status": "500",
+   "state": "error",
+   "thread": "default task-16",
+   "hasAsync": true,
+   "start": 1797510728124,
+   "duration": 1178,
+   "traceId": null,
+   "spanIds": null,
+   "integrations": [
+    {
+     "request": "rq-1001",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": "500",
+     "complete": true,
+     "duration": 1178,
+     "messages": 2
+    },
+    {
+     "request": "rq-1002",
+     "caller": "Gateway",
+     "service": "Wallet (Source of Fund)",
+     "status": "200",
+     "complete": true,
+     "duration": 62,
+     "messages": 2
+    }
+   ],
+   "events": [
+    {
+     "kind": "request",
+     "code": "PaymentAddRq",
+     "request": "rq-1001",
+     "async": "as-9001",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": null,
+     "thread": "default task-16",
+     "time": 1797510728124,
+     "name": null,
+     "value": null,
+     "inferred": false,
+     "payload": {
+      "format": "XML",
+      "line": 4
+     }
+    },
+    {
+     "kind": "request",
+     "code": "DebitAddRq",
+     "request": "rq-1002",
+     "async": "as-9001",
+     "caller": "Gateway",
+     "service": "Wallet (Source of Fund)",
+     "status": null,
+     "thread": "default task-16",
+     "time": 1797510728130,
+     "name": null,
+     "value": null,
+     "inferred": false,
+     "payload": {
+      "format": "XML",
+      "line": 8
+     }
+    },
+    {
+     "kind": "config",
+     "code": null,
+     "request": "rq-1002",
+     "async": "as-9001",
+     "caller": null,
+     "service": null,
+     "status": null,
+     "thread": "default task-16",
+     "time": 1797510728140,
+     "name": "CONN_TIMEOUT",
+     "value": "30000",
+     "inferred": true,
+     "payload": null
+    },
+    {
+     "kind": "config",
+     "code": null,
+     "request": "rq-1002",
+     "async": "as-9001",
+     "caller": null,
+     "service": null,
+     "status": null,
+     "thread": "default task-16",
+     "time": 1797510728140,
+     "name": "READ_TIMEOUT",
+     "value": "45000",
+     "inferred": true,
+     "payload": null
+    },
+    {
+     "kind": "response",
+     "code": "DebitAddRs",
+     "request": "rq-1002",
+     "async": "as-9001",
+     "caller": "Gateway",
+     "service": "Wallet (Source of Fund)",
+     "status": "200",
+     "thread": "default task-16",
+     "time": 1797510728192,
+     "name": null,
+     "value": null,
+     "inferred": false,
+     "payload": null
+    },
+    {
+     "kind": "response",
+     "code": "PaymentAddRs",
+     "request": "rq-1001",
+     "async": "as-9001",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": "500",
+     "thread": "default task-16",
+     "time": 1797510729302,
+     "name": null,
+     "value": null,
+     "inferred": false,
+     "payload": null
+    }
+   ],
+   "logRanges": [
+    {
+     "source": "gateway.log",
+     "ranges": [
+      {
+       "line": 1,
+       "last": 19
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "as-9002",
+   "scope": null,
+   "code": "BalanceInqRq",
+   "status": null,
+   "state": "partial",
+   "thread": null,
+   "hasAsync": true,
+   "start": null,
+   "duration": null,
+   "traceId": "0123456789abcdef0123456789abcdef",
+   "spanIds": [
+    "1111111111111111"
+   ],
+   "integrations": [
+    {
+     "request": "rq-2001",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": null,
+     "complete": false,
+     "duration": null,
+     "messages": 1
+    }
+   ],
+   "events": [
+    {
+     "kind": "request",
+     "code": "BalanceInqRq",
+     "request": "rq-2001",
+     "async": "as-9002",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": null,
+     "thread": null,
+     "time": null,
+     "name": null,
+     "value": null,
+     "inferred": false,
+     "payload": {
+      "format": "JSON",
+      "line": 23
+     }
+    }
+   ],
+   "logRanges": [
+    {
+     "source": "gateway.log",
+     "ranges": [
+      {
+       "line": 21,
+       "last": 23
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "traces": [
+  {
+   "id": "0123456789abcdef0123456789abcdef",
+   "scope": "trace",
+   "code": "BalanceInqRq",
+   "status": null,
+   "state": "partial",
+   "thread": null,
+   "hasAsync": false,
+   "start": null,
+   "duration": null,
+   "traceId": "0123456789abcdef0123456789abcdef",
+   "spanIds": [
+    "1111111111111111"
+   ],
+   "integrations": [
+    {
+     "request": "rq-2001",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": null,
+     "complete": false,
+     "duration": null,
+     "messages": 1
+    }
+   ],
+   "events": [
+    {
+     "kind": "request",
+     "code": "BalanceInqRq",
+     "request": "rq-2001",
+     "async": "as-9002",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": null,
+     "thread": null,
+     "time": null,
+     "name": null,
+     "value": null,
+     "inferred": false,
+     "payload": {
+      "format": "JSON",
+      "line": 23
+     }
+    }
+   ],
+   "logRanges": [
+    {
+     "source": "gateway.log",
+     "ranges": [
+      {
+       "line": 21,
+       "last": 23
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "spans": [
+  {
+   "id": "1111111111111111",
+   "scope": "span",
+   "code": "BalanceInqRq",
+   "status": null,
+   "state": "partial",
+   "thread": null,
+   "hasAsync": false,
+   "start": null,
+   "duration": null,
+   "traceId": "0123456789abcdef0123456789abcdef",
+   "spanIds": [
+    "1111111111111111"
+   ],
+   "integrations": [
+    {
+     "request": "rq-2001",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": null,
+     "complete": false,
+     "duration": null,
+     "messages": 1
+    }
+   ],
+   "events": [
+    {
+     "kind": "request",
+     "code": "BalanceInqRq",
+     "request": "rq-2001",
+     "async": "as-9002",
+     "caller": "Client",
+     "service": "Gateway",
+     "status": null,
+     "thread": null,
+     "time": null,
+     "name": null,
+     "value": null,
+     "inferred": false,
+     "payload": {
+      "format": "JSON",
+      "line": 23
+     }
+    }
+   ],
+   "logRanges": [
+    {
+     "source": "gateway.log",
+     "ranges": [
+      {
+       "line": 21,
+       "last": 23
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
