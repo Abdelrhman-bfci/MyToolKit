@@ -81,6 +81,9 @@ interface Api {
   LogRaw(index: number, scope: string, source: string): Promise<string>
   LogPayload(id: number): Promise<string>
   LogCompare(first: number, second: number, scope: string, valuesOnly: boolean): Promise<Comparison>
+  FormatLogXML(text: string): Promise<string>
+  FormatXML(text: string): Promise<string>
+  FormatJSON(text: string): Promise<string>
   RecentLogs(): Promise<RecentLog[]>
   OpenRecentLog(id: string): Promise<LogsView>
   RemoveRecentLog(id: string): Promise<void>

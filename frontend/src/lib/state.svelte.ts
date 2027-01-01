@@ -44,7 +44,7 @@ export function openTool(id?: ToolId) {
 export const logs = $state({
   view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0,
   query: '', state: 'all', sort: 'latest', dashboard: false, busy: false,
-  compare: -1, valuesOnly: true, comparison: null as Comparison | null,
+  compare: -1, valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
 })
 /** Opens log files and shows them in their own tab. */
@@ -68,6 +68,27 @@ export async function openRecentLogs(id: string) {
   logs.panel = ''
   open('logs', '', '')
 }
+/** Indents the XML documents in the open raw log, or puts it back. */
+export async function formatRaw() {
+  if (logs.panel !== 'raw') return
+  if (logs.formatted) { logs.raw = logs.plain; logs.formatted = false; return }
+  logs.plain = logs.raw
+  const text = await attempt(() => api.FormatLogXML(logs.raw))
+  if (text === undefined) return
+  logs.raw = text
+  logs.formatted = true
+}
+/** Indents the open body as XML or JSON, or puts it back. */
+export async function formatBody() {
+  if (logs.panel !== 'body') return
+  if (logs.formatted) { logs.payload = logs.plain; logs.formatted = false; return }
+  logs.plain = logs.payload
+  const text = (await attempt(() => api.FormatXML(logs.payload))) ?? (await attempt(() => api.FormatJSON(logs.payload)))
+  if (text === undefined) { say('This body is neither XML nor JSON', true); return }
+  logs.payload = text
+  logs.formatted = true
+}
+
 /** Marks the selected flow as side A, or clears the comparison. */
 export function markCompare() {
   logs.compare = logs.compare === logs.selected ? -1 : logs.selected
@@ -93,12 +114,14 @@ export async function showRaw(which: 'raw' | 'body', source = '', id = -1) {
     if (text === undefined) return
     logs.raw = text
     logs.panel = 'raw'
+    logs.formatted = false
     return
   }
   const body = await attempt(() => api.LogPayload(id))
   if (body === undefined) return
   logs.payload = body
   logs.panel = 'body'
+  logs.formatted = false
 }
 
 export const ask = (title: string, text: string, yes: string) => new Promise<boolean>((answer) => (app.question = { title, text, yes, answer }))

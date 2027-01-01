@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog } from '../lib/api'
-  import { attempt, loadComparison, logs, markCompare, openLogs, openRecentLogs, showRaw, say } from '../lib/state.svelte'
+  import { attempt, formatBody, formatRaw, loadComparison, logs, markCompare, openLogs, openRecentLogs, showRaw, say } from '../lib/state.svelte'
   import '../logs.css'
 
   let history = $state<RecentLog[]>([])
@@ -216,7 +216,7 @@
 
           {#if logs.panel}
             <div class="viewer">
-              <header class="row"><h2>{logs.panel === 'raw' ? 'Original lines' : 'Body'}</h2><span style="flex:1"></span><button class="text-btn" onclick={() => (logs.panel = '')}>Close</button></header>
+              <header class="row"><h2>{logs.panel === 'raw' ? 'Original lines' : 'Body'}</h2><span style="flex:1"></span><button class="text-btn" aria-pressed={logs.formatted} onclick={() => (logs.panel === 'raw' ? formatRaw() : formatBody())}>{logs.formatted ? 'Raw' : 'Format'}</button><button class="text-btn" onclick={() => copy(logs.panel === 'raw' ? logs.raw : logs.payload, logs.panel === 'raw' ? 'Log' : 'Body')}>Copy</button><button class="text-btn" onclick={() => (logs.panel = '')}>Close</button></header>
               <pre>{logs.panel === 'raw' ? logs.raw : logs.payload}</pre>
             </div>
           {/if}

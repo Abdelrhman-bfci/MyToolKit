@@ -219,6 +219,9 @@ func indexBodies(flows []*Flow) map[int]string {
 				continue
 			}
 			raw := e.Payload.Raw
+			// The body is kept once, by id. The window asks for it when it
+			// needs it, so a long log never carries every payload to the page.
+			e.Payload.Raw = ""
 			id, seen := ids[raw]
 			if !seen {
 				key := payloadKey(raw)

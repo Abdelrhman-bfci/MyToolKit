@@ -128,6 +128,30 @@ func (a *App) LogRaw(index int, scope string, source string) (string, error) {
 	return string(b), nil
 }
 
+// LogCompare aligns two flows and reports what changed between them.
+func (a *App) LogCompare(first, second int, scope string, valuesOnly bool) (*logs.Comparison, error) {
+	a.logs.mu.Lock()
+	session := a.logs.session
+	a.logs.mu.Unlock()
+	if session == nil {
+		return nil, errors.New("no logs are open")
+	}
+	left, right := flowAt(session, first, scope), flowAt(session, second, scope)
+	if left == nil || right == nil {
+		return nil, errors.New("one of those flows is no longer open")
+	}
+	return logs.CompareFlows(left, right, valuesOnly), nil
+}
+
+// FormatLogXML indents the XML documents inside a block of log text.
+func (a *App) FormatLogXML(text string) string { return logs.FormatLogXML(text) }
+
+// FormatXML indents one complete document.
+func (a *App) FormatXML(text string) (string, error) { return logs.PrettyXML(text) }
+
+// FormatJSON indents a JSON body without changing what it says.
+func (a *App) FormatJSON(text string) (string, error) { return logs.PrettyJSON(text) }
+
 // LogPayload returns one body by the id its flow carries.
 func (a *App) LogPayload(id int) (string, error) {
 	a.logs.mu.Lock()
