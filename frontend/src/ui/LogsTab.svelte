@@ -50,8 +50,8 @@
     const s = rounded / 1000
     return (Number.isInteger(s) ? s : Number(s.toFixed(1))) + ' s'
   }
-  const stateOf = (f: LogFlow) => (f.state === 'error' ? 'bad' : f.state === 'success' ? 'ok' : 'warn')
-  const stateName = (f: LogFlow) => (f.state === 'error' ? 'Failed' : f.state === 'success' ? 'Complete' : 'Partial')
+  const stateOf = (f: LogFlow) => (f.state === 'error' ? 'bad' : f.state === 'success' || f.state === 'ok' ? 'ok' : 'warn')
+  const stateName = (f: LogFlow) => (f.state === 'error' ? 'Failed' : f.state === 'success' || f.state === 'ok' ? 'Complete' : 'Partial')
   const copy = async (text: string, what: string) => {
     try { await navigator.clipboard.writeText(text); say(`${what} copied`) } catch { say('The clipboard refused the text', true) }
   }
@@ -434,7 +434,7 @@
                 {#each groups as [title, rows] (title)}
                   {#if rows.some((r) => r.change !== 'Same')}
                     <div class="group"><h3>{title}</h3>
-                      <div class="rowline head"><span></span><span>A · {sideA?.start != null ? clock(sideA.start) : sideA?.code ?? ''}</span><span>B · {flow.start != null ? clock(flow.start) : flow.code}</span><span>Change</span><span></span></div>
+                      <div class="rowline head"><span></span><span>A · {took(sideA?.duration)}</span><span>B · {took(flow.duration)}</span><span>Change</span><span></span></div>
                       {#each rows.filter((r) => r.change !== 'Same') as row, i (i)}
                         <div class="rowline">
                           <span class="dot {row.change === 'Changed' ? 'partial' : row.change === 'Only A' ? 'error' : 'success'}"></span>
