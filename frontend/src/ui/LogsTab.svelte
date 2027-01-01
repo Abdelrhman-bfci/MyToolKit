@@ -1,12 +1,17 @@
 <script lang="ts">
-  import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
-  import { askLog, attempt, clearLogChat, formatBody, formatRaw, isMarked, loadComparison, loadSteps, logChat, logs, markCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
+  import { api, type LogCall, type LogEvent, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
+  import { askLog, attempt, clearLogChat, closeCompare, formatRaw, isMarked, loadSteps, logChat, logs, openCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
+  import { stateName, stateTone, took } from '../lib/logfmt'
   import Icon from './Icon.svelte'
   import FlowDiagram from './FlowDiagram.svelte'
+  import Compare from './Compare.svelte'
+  import CallDrawer from './CallDrawer.svelte'
   import '../logs.css'
 
   let history = $state<RecentLog[]>([])
   let diagramOpen = $state(false)
+  let openCall = $state<LogCall | null>(null)
+  let openEvent = $state<LogEvent | null>(null)
 
   const view = $derived(logs.view)
   const list = $derived(logs.scope === 'trace' ? (view?.traces ?? []) : logs.scope === 'span' ? (view?.spans ?? []) : (view?.flows ?? []))
@@ -35,14 +40,6 @@
   const pages = $derived(Math.max(1, Math.ceil(shown.length / pageSize)))
   const visible = $derived(shown.slice(logs.page * pageSize, logs.page * pageSize + pageSize))
   const clock = (ms?: number) => (ms == null ? '—' : new Date(ms).toLocaleTimeString('en-GB'))
-  const took = (ms?: number) => {
-    if (ms == null || ms < 0) return '—'
-    if (ms < 1000) return Math.round(ms) + ' ms'
-    if (ms < 10000) return (ms / 1000).toFixed(2) + ' s'
-    if (ms < 60000) return (ms / 1000).toFixed(1) + ' s'
-    const rounded = Math.round(ms / 1000), minutes = Math.floor(rounded / 60), seconds = rounded % 60
-    return seconds ? `${minutes} min ${seconds} s` : `${minutes} min`
-  }
   const total = (ms?: number) => {
     if (ms == null) return '—'
     const rounded = Math.round(ms)
@@ -50,8 +47,7 @@
     const s = rounded / 1000
     return (Number.isInteger(s) ? s : Number(s.toFixed(1))) + ' s'
   }
-  const stateOf = (f: LogFlow) => (f.state === 'error' ? 'bad' : f.state === 'success' || f.state === 'ok' ? 'ok' : 'warn')
-  const stateName = (f: LogFlow) => (f.state === 'error' ? 'Failed' : f.state === 'success' || f.state === 'ok' ? 'Complete' : 'Partial')
+  const stateOf = stateTone
   const copy = async (text: string, what: string) => {
     try { await navigator.clipboard.writeText(text); say(`${what} copied`) } catch { say('The clipboard refused the text', true) }
   }
@@ -59,7 +55,14 @@
     await openLogs()
     history = (await attempt(() => api.RecentLogs())) ?? []
   }
-  const pick = (i: number) => { logs.selected = i; logs.panel = ''; if (logs.compare >= 0) { logs.records = 'comparison'; loadComparison() } if (logs.pane === 'details') { logs.steps = null; loadSteps() } }
+  /** Opens the drawer on the call that logged this event, on that event's tab. */
+  const openEventAt = (event: LogEvent) => {
+    const call = flow?.integrations.find((c) => c.messages.some((m) => m === event || (m.kind === event.kind && m.code === event.code && m.time === event.time)))
+      ?? { messages: [event], caller: event.caller, service: event.service, status: event.status, complete: true }
+    openEvent = event
+    openCall = call
+  }
+  const pick = (i: number) => { logs.selected = i; logs.panel = ''; if (logs.pane === 'details') { logs.steps = null; loadSteps() } }
   const failed = (call: LogCall) => call.status != null && call.status !== '' && call.status !== '200'
   const counts = $derived({
     all: list.length,
@@ -68,23 +71,6 @@
     success: list.filter((f) => f.state === 'success').length,
   })
   const slowest = $derived((flow?.integrations ?? []).filter((c) => c.duration != null).sort((a, b) => (b.duration ?? 0) - (a.duration ?? 0))[0] ?? { service: '—', duration: 0 })
-  const sideA = $derived(logs.compare >= 0 ? list[logs.compare] : undefined)
-  const comparing = $derived(logs.compare >= 0 && logs.compare !== logs.selected)
-  type Group = [string, CompareRow[]]
-  const groups: Group[] = $derived([
-    ['Calls', logs.comparison?.calls ?? []],
-    ['Events', logs.comparison?.events ?? []],
-    ['Settings', logs.comparison?.settings ?? []],
-    ['Issues', logs.comparison?.issues ?? []],
-  ])
-  const changed = $derived(groups.reduce((n, [, rows]) => n + rows.filter((r) => r.change !== 'Same').length, 0))
-  const label = (kind: string, v: any) => {
-    if (!v) return ''
-    if (kind === 'Calls') return [v.caller, v.service, v.code, v.status, v.duration != null ? took(v.duration) : ''].filter(Boolean).join(' · ')
-    if (kind === 'Events') return [v.kind, v.code, v.status ? `status ${v.status}` : '', v.offset != null ? `+${took(v.offset)}` : ''].filter(Boolean).join(' · ')
-    if (kind === 'Settings') return [v.name, v.value].filter(Boolean).join(' = ')
-    return [v.code, v.status || v.http, v.service].filter(Boolean).join(' · ')
-  }
 
   $effect(() => { api.RecentLogs().then((l) => (history = l)).catch(() => (history = [])) })
 </script>
@@ -228,19 +214,31 @@
             </div>
             <div class="flow-actions">
             <button class="text-btn" aria-pressed={logChat.open} onclick={() => openLogChat()}>Ask Cursor</button>
-            <button class="text-btn" aria-pressed={solve.open} onclick={() => (solve.open = !solve.open)}>Solve</button>
-            <button class="text-btn" aria-pressed={logs.compare === logs.selected} onclick={() => { markCompare(); if (logs.compare >= 0) logs.records = 'comparison' }}>{logs.compare === logs.selected ? 'Stop comparing' : 'Compare'}</button>
+            <button class="text-btn" aria-pressed={solve.open} onclick={() => (solve.open = !solve.open)}>Solve with Cursor</button>
+            <button class="compare-trigger" onclick={() => openCompare()}><Icon name="switch" />Compare</button>
             <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
-            <button class="text-btn" onclick={() => showRaw('raw')}>Raw log</button>
             </div>
             <div class="meta">
               <span>{took(flow.duration)}</span>
-              <span class="meta-id"><code>{flow.id}</code></span>
+              <span class="meta-id"><code>{flow.id}</code><button class="raw-toggle" role="switch" aria-checked={logs.panel === 'raw'} title={flow.scope ? `Show the original lines for this ${flow.scope}` : 'Show the original log lines for this request'} onclick={() => (logs.panel === 'raw' ? (logs.panel = '') : showRaw('raw'))}><span class="switch-track"></span>Raw log</button></span>
               {#if flow.thread}<span>thread {flow.thread}</span>{/if}
               {#if flow.traceId}<span>trace {flow.traceId.slice(0, 12)}…</span>{/if}
             </div>
           </div>
 
+          {#if logs.panel === 'raw'}
+            <section class="card raw-card">
+              <header>
+                <h2>Original log</h2>
+                <span class="count">{flow.id}</span>
+                <span style="flex:1"></span>
+                <button class="text-btn" aria-pressed={logs.formatted} onclick={() => formatRaw()}>{logs.formatted ? 'Unformatted' : 'Format'}</button>
+                <button class="text-btn" onclick={() => copy(logs.raw, 'Log')}>Copy</button>
+                <button class="text-btn" onclick={() => (logs.panel = '')}>Return to flow</button>
+              </header>
+              {#if logs.raw}<pre class="code-pane">{logs.raw}</pre>{:else}<p class="empty">Reading the original lines…</p>{/if}
+            </section>
+          {:else}
           <section class="card diagram">
             <header>
               <h2>Flow diagram</h2>
@@ -253,7 +251,7 @@
               <button class="icon" title="Expand the diagram" aria-label="Expand the diagram" onclick={() => (diagramOpen = true)}><Icon name="expand" /></button>
             </header>
             {#if logs.pane === 'graph'}
-              <FlowDiagram {flow} onpick={(call) => showRaw('body', '', call.messages?.find((m) => m.payload)?.payload?.id)} />
+              <FlowDiagram {flow} onpick={(call) => (openCall = call)} />
             {:else if logs.pane === 'timeline'}
               {@const start = flow.start ?? 0}
               {@const span = Math.max(flow.duration ?? 0, 1)}
@@ -261,7 +259,7 @@
                 {#each flow.integrations as call, i (i)}
                   {@const first = call.messages[0]?.time ?? start}
                   {@const offset = Math.max(0, first - start)}
-                  <div class="lane">
+                  <div class="lane clickable" role="button" tabindex="0" title="Open the request and the response of this call" onclick={() => (openCall = call)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCall = call } }}>
                     <span class="timing-name"><strong class="cut">{call.service ?? '—'}</strong><span class="soft cut">{call.messages[0]?.code ?? call.caller ?? ''}</span></span>
                     <span class="track"><span class="bar {failed(call) ? 'error' : call.complete ? 'success' : 'partial'}" style="left: {Math.min(99, (offset / span) * 100)}%; width: {Math.min(100, Math.max(0.8, ((call.duration ?? 0) / span) * 100))}%" title="+{took(offset)} · {took(call.duration)}"></span></span>
                     <span class="num">{took(call.duration)}</span>
@@ -300,15 +298,8 @@
             <div class="expanded" role="dialog" aria-label="Flow diagram" onclick={(e) => { if (e.target === e.currentTarget) diagramOpen = false }}>
               <section class="card">
                 <header><h2>Flow diagram</h2><span style="flex:1"></span><button class="text-btn" onclick={() => (diagramOpen = false)}>Close</button></header>
-                <FlowDiagram {flow} onpick={(call) => showRaw('body', '', call.messages?.find((m) => m.payload)?.payload?.id)} />
+                <FlowDiagram {flow} onpick={(call) => (openCall = call)} />
               </section>
-            </div>
-          {/if}
-
-          {#if logs.panel}
-            <div class="viewer">
-              <header class="row"><h2>{logs.panel === 'raw' ? 'Original lines' : 'Body'}</h2><span style="flex:1"></span><button class="text-btn" aria-pressed={logs.formatted} onclick={() => (logs.panel === 'raw' ? formatRaw() : formatBody())}>{logs.formatted ? 'Raw' : 'Format'}</button><button class="text-btn" onclick={() => copy(logs.panel === 'raw' ? logs.raw : logs.payload, logs.panel === 'raw' ? 'Log' : 'Body')}>Copy</button><button class="text-btn" onclick={() => (logs.panel = '')}>Close</button></header>
-              <pre>{logs.panel === 'raw' ? logs.raw : logs.payload}</pre>
             </div>
           {/if}
 
@@ -376,20 +367,13 @@
               <button role="tab" aria-pressed={logs.records === 'calls'} onclick={() => (logs.records = 'calls')}>Calls <span class="count">{flow.integrations.length}</span></button>
               <button role="tab" aria-pressed={logs.records === 'issues'} onclick={() => (logs.records = 'issues')}>Issues <span class="count" class:error={flow.issues.length}>{flow.issues.length}</span></button>
               <button role="tab" aria-pressed={logs.records === 'events'} onclick={() => (logs.records = 'events')}>Events <span class="count">{flow.events.length}</span></button>
-              {#if comparing}
-                <button role="tab" aria-pressed={logs.records === 'comparison'} onclick={() => (logs.records = 'comparison')}>Comparison <span class="count">{changed}</span></button>
-              {/if}
               <span style="flex:1"></span>
-              {#if comparing && logs.records === 'comparison'}
-                <button class="text-btn" aria-pressed={logs.valuesOnly} title="Ignore measured timings" onclick={() => { logs.valuesOnly = !logs.valuesOnly; loadComparison() }}>Values only</button>
-                <button class="text-btn" onclick={() => markCompare()}>Clear</button>
-              {/if}
             </div>
             {#if logs.records === 'calls'}
               <div class="rows">
                 <div class="rowline head"><span></span><span>Call</span><span>Request</span><span>Time</span><span>Status</span></div>
                 {#each flow.integrations as call, i (i)}
-                  <div class="rowline">
+                  <div class="rowline clickable" role="button" tabindex="0" title="Open the request and the response of this call" onclick={() => (openCall = call)} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCall = call } }}>
                     <span class="dot {call.complete ? (failed(call) ? 'error' : 'success') : 'partial'}"></span>
                     <span class="service cut">{call.caller ?? '—'} <span class="arrow">→</span> {call.service ?? '—'}</span>
                     <span class="soft cut mono">{call.request ?? 'no request id'}</span>
@@ -402,14 +386,14 @@
               </div>
             {:else if logs.records === 'issues'}
               <div class="rows">
-                <div class="rowline head"><span></span><span>Issue</span><span>Message</span><span>Status</span><span>Request</span></div>
+                <div class="rowline head"><span></span><span>Issue</span><span>Message</span><span>Status</span><span></span></div>
                 {#each flow.issues as issue, i (i)}
                   <div class="rowline">
                     <span class="dot error"></span>
                     <span class="service cut">{issue.code ?? 'Exception'}</span>
-                    <span class="soft cut">{issue.statusMessage ?? issue.site ?? issue.service ?? ''}</span>
+                    <span class="soft cut">{issue.statusMessage ?? issue.site ?? issue.service ?? ''}{issue.request ? ` · ${issue.request}` : ''}</span>
                     <span>{#if issue.status ?? issue.http}<span class="status-code bad">{issue.status ?? issue.http}</span>{/if}</span>
-                    <span class="pill mono">{issue.request ?? issue.exceptionId ?? ''}</span>
+                    <span><button class="solve-issue" onclick={() => (solve.open = true)}><Icon name="ai" />Solve with Cursor</button></span>
                   </div>
                 {:else}
                   <p class="empty">Nothing was logged as an issue in this request.</p>
@@ -424,37 +408,24 @@
                     <span class="service cut">{event.kind}{event.code ? ` · ${event.code}` : ''}{event.name ? ` · ${event.name}` : ''}</span>
                     <span class="soft cut mono">{event.request ?? event.thread ?? ''}{event.value ? ` = ${event.value}` : ''}</span>
                     <span class="num">{event.time != null ? clock(event.time) : '—'}</span>
-                    {#if event.payload}<button class="text-btn" onclick={() => showRaw('body', '', event.payload!.id)}>{event.payload.format}</button>{:else}<span class="soft">{event.status ?? ''}</span>{/if}
+                    {#if event.payload}<button class="text-btn" onclick={() => openEventAt(event)}>{event.payload.format}</button>{:else}<span class="soft">{event.status ?? ''}</span>{/if}
                   </div>
                 {/each}
               </div>
             {:else}
-              <header class="compare-head"><h2>A {sideA?.code ?? ''} → B {flow.code}</h2><span class="count">{changed} differences</span></header>
-              {#if logs.comparison}
-                {#each groups as [title, rows] (title)}
-                  {#if rows.some((r) => r.change !== 'Same')}
-                    <div class="group"><h3>{title}</h3>
-                      <div class="rowline head"><span></span><span>A · {took(sideA?.duration)}</span><span>B · {took(flow.duration)}</span><span>Change</span><span></span></div>
-                      {#each rows.filter((r) => r.change !== 'Same') as row, i (i)}
-                        <div class="rowline">
-                          <span class="dot {row.change === 'Changed' ? 'partial' : row.change === 'Only A' ? 'error' : 'success'}"></span>
-                          <span class="service cut">{label(title, row.a) || '—'}</span>
-                          <span class="soft cut">{row.b ? label(title, row.b) : ''}</span>
-                          <span class="status-code {row.change === 'Changed' ? '' : row.change === 'Only A' ? 'bad' : 'ok'}">{row.change}</span>
-                          <span></span>
-                        </div>
-                      {/each}
-                    </div>
-                  {/if}
-                {/each}
-                {#if changed === 0}<p class="empty">The two flows match in every value.</p>{/if}
-              {:else}
-                <p class="empty">Reading the differences…</p>
-              {/if}
+              <p class="empty">Nothing was logged in this view.</p>
             {/if}
           </section>
+          {/if}
         {:else}
           <div class="empty"><h1>Pick a flow</h1><p>Choose a request on the left to see its calls, issues and original lines.</p></div>
+        {/if}
+
+        {#if logs.compareOpen && flow}
+          <Compare />
+        {/if}
+        {#if openCall && flow}
+          <CallDrawer {flow} call={openCall} initial={openEvent ?? undefined} onclose={() => { openCall = null; openEvent = null }} />
         {/if}
       </section>
     </div>
@@ -488,7 +459,8 @@
   .chat .a { color: var(--fl-secondary); white-space: pre-wrap; }
   .chat .compose { display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px 12px; }
   .chat .compose textarea { flex: 1; margin: 0; }
-  .solve .body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .solve .body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .solve .body .primary { width: auto; padding: 0 14px; }
   .solve .files { max-height: 200px; overflow: auto; display: flex; flex-direction: column; gap: 2px; font-family: var(--fl-mono); font-size: 12.5px; }
   .solve .files .pick { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 7px; cursor: pointer; color: inherit; }
   .solve .row { display: flex; gap: 8px; }

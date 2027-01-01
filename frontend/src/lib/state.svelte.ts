@@ -1,5 +1,5 @@
 import type { ToolId } from './tools'
-import { api, onAI, type Comparison, type Conn, type DbObject, type LogsView, type Project, type Proposal, type SolveTree, type TraceStep } from './api'
+import { api, onAI, type Comparison, type Conn, type DbObject, type LogFlow, type LogsView, type Project, type Proposal, type SolveTree, type TraceStep } from './api'
 
 export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools' | 'logs'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
 export interface Dialog { kind: 'project' | 'import' | 'wsdl' | 'mock' | 'action' | 'tomock' | 'conn' | 'sqldev'; pid?: string; iid?: string; mid?: string; data?: any }
@@ -44,7 +44,8 @@ export function openTool(id?: ToolId) {
 export const logs = $state({
   view: null as LogsView | null, scope: 'thread' as 'thread' | 'trace' | 'span', selected: 0,
   query: '', state: 'all', sort: 'latest', dashboard: false, busy: false,
-  compare: -1, valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
+  compare: -1, compareB: -1, compareOpen: false, picking: '' as '' | 'A' | 'B', changedOnly: false,
+  valuesOnly: true, comparison: null as Comparison | null, plain: '', formatted: false,
   pane: 'graph' as 'graph' | 'events' | 'details' | 'timeline', steps: null as TraceStep[] | null,
   bookmarks: [] as string[], starred: false, page: 0,
   raw: '', payload: '', panel: '' as '' | 'raw' | 'body',
@@ -125,12 +126,48 @@ export function markCompare() {
   logs.comparison = null
   if (logs.compare >= 0) loadComparison()
 }
-/** Reads the differences between the two sides. */
-export async function loadComparison() {
-  if (logs.compare < 0 || logs.compare === logs.selected) { logs.comparison = null; return }
+/** The flows the open tab is listing, in the order the panels show them. */
+export function logList(): LogFlow[] {
+  const v = logs.view
+  if (!v) return []
+  return logs.scope === 'trace' ? v.traces : logs.scope === 'span' ? v.spans : v.flows
+}
+/** Reads the differences between the two sides of the comparison. */
+export async function loadComparison(a = logs.compare, b = logs.compareB) {
+  if (a < 0 || b < 0 || a === b) { logs.comparison = null; return }
   const scope = logs.scope === 'thread' ? '' : logs.scope
-  const result = await attempt(() => api.LogCompare(logs.compare, logs.selected, scope, logs.valuesOnly))
+  const result = await attempt(() => api.LogCompare(a, b, scope, logs.valuesOnly))
   logs.comparison = result ?? null
+}
+/** Opens the comparison with this flow as A and the flow after it as B. */
+export async function openCompare(index = logs.selected) {
+  const rows = logList()
+  if (!rows.length) return
+  const other = rows.findIndex((_, i) => i !== index)
+  logs.compare = index
+  logs.compareB = logs.compareB >= 0 && logs.compareB !== index ? logs.compareB : other >= 0 ? other : index
+  logs.compareOpen = true
+  logs.picking = ''
+  logs.valuesOnly = true
+  logs.changedOnly = false
+  await loadComparison()
+}
+export function closeCompare() {
+  logs.compareOpen = false
+  logs.picking = ''
+}
+/** Points one side of the comparison at another flow. */
+export async function setCompareSide(side: 'A' | 'B', index: number) {
+  if (side === 'A') logs.compare = index
+  else logs.compareB = index
+  logs.picking = ''
+  await loadComparison()
+}
+export async function swapCompare() {
+  const a = logs.compare
+  logs.compare = logs.compareB
+  logs.compareB = a
+  await loadComparison()
 }
 
 /** Shows the raw lines or the body of the selected flow. */
