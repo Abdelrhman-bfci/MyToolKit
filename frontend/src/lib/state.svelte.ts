@@ -1,5 +1,5 @@
 import type { ToolId } from './tools'
-import { api, onAI, type Comparison, type Conn, type DbObject, type LogsView, type Project, type TraceStep } from './api'
+import { api, onAI, type Comparison, type Conn, type DbObject, type LogsView, type Project, type Proposal, type SolveTree, type TraceStep } from './api'
 
 export interface Tab { key: string; kind: 'request' | 'mock' | 'project' | 'sql' | 'obj' | 'tools' | 'logs'; live?: boolean; obj?: DbObject; find?: string; view?: string; pid: string; id: string; title: string; dirty: boolean; goto?: { op: string; resp?: string } }
 export interface Dialog { kind: 'project' | 'import' | 'wsdl' | 'mock' | 'action' | 'tomock' | 'conn' | 'sqldev'; pid?: string; iid?: string; mid?: string; data?: any }
@@ -197,6 +197,61 @@ export async function clearLogChat() {
   await attempt(() => api.CloseAIChat(logChatId()))
   logChat.turns = []
   logChat.text = ''
+}
+
+/** A fix proposed over source files, waiting for approval. */
+export const solve = $state({
+  open: false, tree: null as SolveTree | null, chosen: [] as string[], busy: false,
+  proposal: null as Proposal | null, branch: '', message: '', commit: '', error: '',
+})
+/** Asks for the project folder and lists what a fix may read. */
+export async function solveChoose() {
+  const tree = await attempt(() => api.SolveChoose())
+  if (!tree) return
+  solve.tree = tree
+  solve.chosen = tree.files.slice(0, 40).map((f) => f.path)
+  solve.proposal = null
+  solve.commit = ''
+  solve.error = ''
+  solve.branch = 'fix/log-issue'
+  solve.message = 'Fix the issue seen in the log'
+}
+export function solveToggle(path: string) {
+  const at = solve.chosen.indexOf(path)
+  if (at >= 0) solve.chosen.splice(at, 1)
+  else solve.chosen.push(path)
+  solve.proposal = null
+}
+export const solveAll = (on: boolean) => { solve.chosen = on && solve.tree ? solve.tree.files.map((f) => f.path) : []; solve.proposal = null }
+/** Asks Cursor for a change over the chosen files. */
+export async function solvePropose() {
+  if (!solve.tree || !solve.chosen.length || solve.busy) return
+  solve.busy = true
+  solve.error = ''
+  solve.proposal = null
+  try {
+    const scope = logs.scope === 'thread' ? '' : logs.scope
+    const evidence = await api.LogSummary(logs.selected, scope)
+    solve.proposal = await api.SolvePropose(solve.tree.dir, solve.chosen, evidence)
+  } catch (e: any) {
+    solve.error = String(e?.message ?? e)
+  } finally {
+    solve.busy = false
+  }
+}
+/** Commits the approved change on a new branch, locally. */
+export async function solveApply() {
+  if (!solve.tree || !solve.proposal || solve.busy) return
+  solve.busy = true
+  solve.error = ''
+  try {
+    solve.commit = await api.SolveApply(solve.tree.dir, solve.proposal.diff, solve.message, solve.branch)
+    solve.proposal = null
+  } catch (e: any) {
+    solve.error = String(e?.message ?? e)
+  } finally {
+    solve.busy = false
+  }
 }
 
 export const ask = (title: string, text: string, yes: string) => new Promise<boolean>((answer) => (app.question = { title, text, yes, answer }))

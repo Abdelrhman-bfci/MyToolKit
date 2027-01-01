@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, type CompareRow, type LogCall, type LogFlow, type RecentLog, type TraceValue } from '../lib/api'
-  import { askLog, attempt, clearLogChat, formatBody, formatRaw, isMarked, loadComparison, loadSteps, logChat, logs, markCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, stopLogChat, toggleBookmark } from '../lib/state.svelte'
+  import { askLog, attempt, clearLogChat, formatBody, formatRaw, isMarked, loadComparison, loadSteps, logChat, logs, markCompare, openLogChat, openLogs, openRecentLogs, showPane, showRaw, say, solve, solveAll, solveApply, solveChoose, solvePropose, solveToggle, stopLogChat, toggleBookmark } from '../lib/state.svelte'
   import '../logs.css'
 
   let history = $state<RecentLog[]>([])
@@ -223,6 +223,7 @@
             <button class="text-btn" aria-pressed={logs.pane === 'details'} onclick={() => showPane('details')}>Details</button>
             <button class="text-btn" aria-pressed={logs.pane === 'timeline'} onclick={() => showPane('timeline')}>Timeline</button>
             <button class="text-btn" aria-pressed={logChat.open} onclick={() => openLogChat()}>Ask Cursor</button>
+            <button class="text-btn" aria-pressed={solve.open} onclick={() => (solve.open = !solve.open)}>Solve</button>
             <button class="text-btn" aria-pressed={logs.compare === logs.selected} onclick={() => { markCompare() }}>{logs.compare === logs.selected ? 'Stop comparing' : 'Compare'}</button>
             <button class="text-btn" onclick={() => copy(flow.id, 'Id')}>Copy id</button>
             <button class="text-btn" onclick={() => showRaw('raw')}>Raw log</button>
@@ -251,6 +252,46 @@
                 <textarea bind:value={logChat.text} rows="2" placeholder="Ask about this request" aria-label="Your question" onkeydown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) askLog() }}></textarea>
                 {#if logChat.busy}<button class="text-btn" onclick={() => stopLogChat()}>Stop</button>{:else}<button class="primary" onclick={() => askLog()}>Send</button>{/if}
               </div>
+            </section>
+          {/if}
+
+          {#if solve.open}
+            <section class="card solve">
+              <header><h2>Solve with Cursor</h2><span class="count">{solve.tree ? `${solve.chosen.length} of ${solve.tree.files.length} files` : 'no folder yet'}</span><span style="flex:1"></span><button class="text-btn" onclick={() => (solve.open = false)}>Close</button></header>
+              {#if !solve.tree}
+                <div class="body">
+                  <p class="soft">Choose the project folder the fix belongs to. Cursor reads only the files you approve here, and the change is committed on a new branch, never pushed.</p>
+                  <button class="primary" onclick={() => solveChoose()} disabled={solve.busy}>Choose folder</button>
+                </div>
+              {:else}
+                <div class="body">
+                  <p class="soft">{solve.tree.dir}{#if !solve.tree.repo} - not a git repository{/if}{#if solve.tree.cut} - showing the first {solve.tree.files.length} files{/if}</p>
+                  <div class="files">
+                    {#each solve.tree.files as file (file.path)}
+                      <label class="pick"><input type="checkbox" checked={solve.chosen.includes(file.path)} onchange={() => solveToggle(file.path)} /><span>{file.path}</span></label>
+                    {/each}
+                  </div>
+                  <div class="row"><button class="text-btn" onclick={() => solveAll(true)}>All</button><button class="text-btn" onclick={() => solveAll(false)}>None</button><button class="text-btn" onclick={() => solveChoose()}>Another folder</button></div>
+                </div>
+              {/if}
+              {#if solve.error}<p class="err">{solve.error}</p>{/if}
+              {#if solve.proposal}
+                <div class="diff">
+                  <p class="soft">{solve.proposal.files.length === 1 ? '1 file changed' : `${solve.proposal.files.length} files changed`}</p>
+                  {#each solve.proposal.files as file (file.newPath)}
+                    <p class="file">{file.newPath} <span class="soft">+{file.added} -{file.removed}</span></p>
+                  {/each}
+                  <pre>{solve.proposal.diff}</pre>
+                </div>
+                <div class="body">
+                  <label class="field">Branch<input type="text" bind:value={solve.branch} /></label>
+                  <label class="field">Commit message<input type="text" bind:value={solve.message} /></label>
+                  <button class="primary" onclick={() => solveApply()} disabled={solve.busy || !solve.branch || !solve.message}>Commit on {solve.branch}</button>
+                </div>
+              {:else if solve.tree && solve.chosen.length}
+                <div class="body"><button class="primary" onclick={() => solvePropose()} disabled={solve.busy}>{solve.busy ? 'Asking Cursor…' : 'Propose a fix'}</button></div>
+              {/if}
+              {#if solve.commit}<p class="done">Committed {solve.commit} on {solve.branch}. Not pushed.</p>{/if}
             </section>
           {/if}
 
@@ -408,6 +449,17 @@
   .chat .a { color: var(--fl-secondary); white-space: pre-wrap; }
   .chat .compose { display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px 12px; }
   .chat .compose textarea { flex: 1; margin: 0; }
+  .solve .body { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .solve .files { max-height: 200px; overflow: auto; display: flex; flex-direction: column; gap: 2px; font-family: var(--fl-mono); font-size: 12.5px; }
+  .solve .files .pick { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 7px; cursor: pointer; color: inherit; }
+  .solve .row { display: flex; gap: 8px; }
+  .solve .diff { padding: 10px 12px; border-top: 1px solid var(--fl-divider); }
+  .solve .diff pre { max-height: 300px; overflow: auto; font-family: var(--fl-mono); font-size: 12px; background: var(--fl-sunken); border: 1px solid var(--fl-line); border-radius: 8px; padding: 8px; margin: 6px 0 0; white-space: pre-wrap; }
+  .solve .file { font-family: var(--fl-mono); font-size: 12.5px; }
+  .solve .field { display: flex; flex-direction: column; align-items: stretch; gap: 4px; font-size: 12.5px; color: var(--fl-muted); }
+  .solve .field input { border: 1px solid var(--fl-line); border-radius: 8px; padding: 6px 8px; font: inherit; color: inherit; background: var(--fl-surface); }
+  .solve .err { color: var(--fl-danger); padding: 0 12px 10px; }
+  .solve .done { color: var(--fl-ok); padding: 0 12px 10px; }
   .flowrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-radius: 9px; }
   .flowrow:hover { background: var(--fl-hover); }
   .flowrow.on { background: var(--fl-selected); box-shadow: inset 2px 0 var(--fl-accent); }

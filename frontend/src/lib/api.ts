@@ -73,6 +73,10 @@ export interface RecentLog { id: string; openedAt: number; files: string[] }
 export interface CompareRow { a?: any; b?: any; i: number; j: number; change: string }
 export interface Comparison { calls: CompareRow[]; events: CompareRow[]; settings: CompareRow[]; issues: CompareRow[] }
 export interface TraceValue { line: number; label?: string; name?: string; raw: string; format?: string }
+export interface SolveFile { path: string; size: number }
+export interface SolveTree { dir: string; files: SolveFile[]; branch: string; repo: boolean; skipped: number; cut: boolean }
+export interface PatchFile { oldPath: string; newPath: string; new?: boolean; deleted?: boolean; hunks: number; added: number; removed: number }
+export interface Proposal { diff: string; files: PatchFile[] }
 export interface TraceStep { name: string; activity?: string; thread?: string; spanId?: string; time?: number; line: number; methods?: string[]; records: number; input: TraceValue[]; output: TraceValue[]; config: TraceValue[]; issues: LogEvent[] }
 
 interface Api {
@@ -88,6 +92,10 @@ interface Api {
   FormatJSON(text: string): Promise<string>
   LogSteps(index: number, scope: string, source: string): Promise<TraceStep[]>
   LogSummary(index: number, scope: string): Promise<string>
+  SolveChoose(): Promise<SolveTree | null>
+  SolveScan(dir: string): Promise<SolveTree>
+  SolvePropose(folder: string, files: string[], evidence: string): Promise<Proposal>
+  SolveApply(folder: string, diff: string, message: string, branch: string): Promise<string>
   AskLog(chat: string, text: string, summary: string): Promise<{ text: string; sent: string; firstMs: number; ms: number; stopped: boolean }>
   RecentLogs(): Promise<RecentLog[]>
   OpenRecentLog(id: string): Promise<LogsView>
