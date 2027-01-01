@@ -276,7 +276,7 @@
 .fix-field > span:first-child { color: var(--fl-secondary); font-weight: 540; }
 .fix-panel :is(input:not([type=checkbox]), select, textarea) { min-width: 0; width: 100%; padding: 9px 11px; font: inherit; color: var(--fl-ink); border-radius: 7px; border: 1px solid var(--fl-line); background: var(--fl-surface); }
 .fix-panel :is(input:not([type=checkbox]), select, textarea):focus { outline: none; border-color: var(--fl-wire); box-shadow: 0 0 0 3px var(--fl-accent-bg); }
-.fix-panel textarea { font: 12.5px/1.65 var(--fl-mono); resize: vertical; }
+.fix-panel textarea { font: 12.5px/1.65 var(--fl-mono); resize: none; overflow: hidden; min-height: 90px; }
 .fix-diff { display: grid; gap: 8px; }
 .fix-diff .file { display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 0; }
 .fix-diff pre { margin: 0; padding: 12px 14px; background: var(--fl-code-bg); border: 1px solid var(--fl-line); border-radius: 9px; font: 11.5px/1.6 var(--fl-mono); overflow: auto; max-height: 260px; white-space: pre; }

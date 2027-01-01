@@ -3,6 +3,20 @@
   import Icon from './Icon.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
+
+  // The context is written for us, so the field is sized to show all of it
+  // instead of cutting the last line off at the box edge.
+  const fit = (node: HTMLTextAreaElement) => {
+    const resize = () => {
+      node.style.height = 'auto'
+      node.style.height = node.scrollHeight + 2 + 'px'
+    }
+    resize()
+    node.addEventListener('input', resize)
+    const observer = new ResizeObserver(resize)
+    observer.observe(node)
+    return { destroy: () => { node.removeEventListener('input', resize); observer.disconnect() } }
+  }
 </script>
 
 <div class="drawer-backdrop" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) onclose() }}>
@@ -51,7 +65,7 @@
 
         <label class="fix-field">
           <span>Issue context</span>
-          <textarea bind:value={solve.context} rows="5" spellcheck="false" aria-label="Issue context sent to Cursor"></textarea>
+          <textarea bind:value={solve.context} rows="5" spellcheck="false" aria-label="Issue context sent to Cursor" use:fit></textarea>
           <span class="soft">Codes, states, timings and setting names only. No ids, values, file names or payloads.</span>
         </label>
       {/if}
